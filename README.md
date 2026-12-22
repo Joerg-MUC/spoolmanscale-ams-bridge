@@ -32,7 +32,7 @@ Python 3.9 or newer, standard library only.
 
 | Printer | Adapter | State |
 |---|---|---|
-| U1 PAXX: Snapmaker U1 with the PAXX extended firmware (SpoolLink) | `u1` | status and assign, tested against a U1: read-only run with the Part 2 checker (0 MUST failed) and one assign of the spool that already sat in the channel (macro ran, nothing changed). Assigning a different spool is not tested yet |
+| U1 PAXX: Snapmaker U1 with the PAXX extended firmware (SpoolLink) | `u1paxx` | status and assign, tested against a U1: read-only run with the Part 2 checker (0 MUST failed) and one assign of the spool that already sat in the channel (macro ran, nothing changed). Assigning a different spool is not tested yet |
 | U1 Stock: Snapmaker U1 with the official (stock) firmware | `u1stock` | status and assignment kept by the bridge (like Bambu), nothing is written to the printer. Read against a U1 on stock 2.2.0; the assignment path is covered by tests with a simulated Moonraker |
 | Klipper in general | `klipper` | slots from the AFC lanes where the printer has them, else a single spool (Moonraker's active spool) or a list of slots kept by the bridge. Tested against a simulated Moonraker, and read-only against a Snapmaker U1 with the PAXX extended firmware (four AFC lanes). Writing to a real AFC printer and Happy Hare are not tested |
 | Bambu Lab (X1, P1, A1 series) in LAN mode, built-in MQTT broker | `bambu` | status and manual assignment, optionally writing material and colour to the tray (`write_filament`). Tested against an X1C (read-only run and write run of the Part 2 checker: 0 MUST failed; four writes to AMS trays, each answered with `success`) and a simulated broker. Spool detection by tag is not tested against a Bambu spool with chip yet, nor is a print running while the bridge writes |
@@ -162,7 +162,7 @@ reboot of the U1 was not tried.
 | `listen.host`, `listen.port` | where the bridge listens (default `0.0.0.0:8001`) |
 | `api_key` | optional, the scale sends it as `X-API-Key`; empty means no check |
 | `spoolman` | base URL of the Spoolman the scale uses. Spool ids are Spoolman ids. Read only, except the location below |
-| `printers[]` | `id` (unique, from 1), `name` (cut to 23 bytes), `type` (`u1` for U1 PAXX, `u1stock` for U1 Stock, `bambu` or `klipper`) and the keys of the type: `u1` needs `url` (Moonraker); `u1stock` needs `url` and `assignments_file` and may have `moonraker_key`; `bambu` needs `host`, `serial`, `access_code_file` and may have `assignments_file` and `ams_module`; `klipper` needs `url` and may have `slots` (0 = from the printer, else 1 to 16), `afc` (`false` switches AFC off), `moonraker_key` and, from two slots on without AFC, `assignments_file`. Any printer may have `set_location` (`true`): after an assignment the bridge sets the spool's Spoolman `location` to the printer's name, nothing else is written. Useful when the scale's own location writing (`Printer name + unit`, e.g. `X1C AMS 1`) is switched off. Any printer may have `auto` (`true`): it may receive the spool noted by Auto (see below; has no effect on `klipper`). A `bambu` printer may have `write_filament` (`true`, off by default, see the Bambu adapter). `saved` is written by the web interface when the type of a printer is changed: for each type left behind it keeps that type's keys, including its `auto` and `set_location` and a `moonraker_key`, until the printer is removed, so changing back restores them. It is read only by the interface; there is no need to write it by hand |
+| `printers[]` | `id` (unique, from 1), `name` (cut to 23 bytes), `type` (`u1paxx` for U1 PAXX, `u1stock` for U1 Stock, `bambu` or `klipper`; the name `u1`, which older configs carry, is still read as `u1paxx` and written as `u1paxx` the next time the config is saved) and the keys of the type: `u1paxx` needs `url` (Moonraker); `u1stock` needs `url` and `assignments_file` and may have `moonraker_key`; `bambu` needs `host`, `serial`, `access_code_file` and may have `assignments_file` and `ams_module`; `klipper` needs `url` and may have `slots` (0 = from the printer, else 1 to 16), `afc` (`false` switches AFC off), `moonraker_key` and, from two slots on without AFC, `assignments_file`. Any printer may have `set_location` (`true`): after an assignment the bridge sets the spool's Spoolman `location` to the printer's name, nothing else is written. Useful when the scale's own location writing (`Printer name + unit`, e.g. `X1C AMS 1`) is switched off. Any printer may have `auto` (`true`): it may receive the spool noted by Auto (see below; has no effect on `klipper`). A `bambu` printer may have `write_filament` (`true`, off by default, see the Bambu adapter). `saved` is written by the web interface when the type of a printer is changed: for each type left behind it keeps that type's keys, including its `auto` and `set_location` and a `moonraker_key`, until the printer is removed, so changing back restores them. It is read only by the interface; there is no need to write it by hand |
 | `auto` | the virtual Auto printer, see below: `enabled`, `id` (unique among the printers), `name`, `window_s` (how long a note waits, 10 to 600, default 120) and `settle_s` (0 to 60, default 8) |
 | `default_location` | optional: the location a spool gets when it has left every printer (see Location below). Without it nothing is reset |
 | `trace` | `true` starts with the trace switched on, see below |
@@ -257,7 +257,7 @@ milliseconds (and also to its own output):
 The last 800 lines are kept in memory (`Download all` on the page), switching off stops the recording.
 Nothing secret is written: no serial number, no access code, tag ids are cut to eight characters.
 
-## U1 PAXX adapter (type `u1`)
+## U1 PAXX adapter (type `u1paxx`)
 
 - One unit (id 0). The number of trays is what the printer reports: the length of the per-channel lists in `print_task_config` (four on a U1; four if it reports none). Channel n is tray n. Tray colour, material and `spool_id` come from
   `print_task_config`, the progress and state from `print_stats` and `virtual_sdcard`. While printing,
@@ -278,7 +278,7 @@ Nothing secret is written: no serial number, no access code, tag ids are cut to 
 The official firmware has no spool id and no Spoolman link (no `SET_SPOOL_ID`, no `[spoolman]` section), so the
 type `u1stock` works like the Bambu adapter and uses Moonraker only to read.
 
-- Same unit and trays as the `u1` type (U1 PAXX). Material, vendor, colour and "channel holds filament" (`filament_exist`)
+- Same unit and trays as the `u1paxx` type (U1 PAXX). Material, vendor, colour and "channel holds filament" (`filament_exist`)
   come from `print_task_config`; `NONE` (what the printer writes for "no material") is shown as no material.
 - The assignment is kept in `assignments_file` (a small JSON file next to the config). **Nothing is written to the
   printer**, not even while it prints. Material, colour and tags of the channel are not sent to it.
@@ -356,7 +356,7 @@ otherwise from `slots`.
   against one; the U1 firmware accepts the empty id.
 - Auto does not apply (the bridge cannot see a load): assign by tapping the slot.
 - Happy Hare is not read: it is a manual list.
-- **A Snapmaker U1 with an extra AMS on a head:** use the type `klipper` for it, not `u1` (U1 PAXX). The `u1` type counts the channels of
+- **A Snapmaker U1 with an extra AMS on a head:** use the type `klipper` for it, not `u1paxx` (U1 PAXX). The `u1paxx` type counts the channels of
   the printer's own lists (four) and checks RFID tags in the channels. The `klipper` type follows the AFC lanes, so more lanes than
   heads are shown. It has no tag check. Whether the firmware reports and accepts lanes beyond the fourth has not been tried:
   its `SET_SPOOL_ID` macro reads the tag reader of the channel, and the reader list has four entries.

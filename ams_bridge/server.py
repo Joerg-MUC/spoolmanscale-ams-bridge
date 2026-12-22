@@ -31,7 +31,7 @@ class Printer:
         self.full_name = name
         self.set_location = set_location       # on assign, put the printer's name into the spool's location
         self.auto = auto                       # may receive the spool noted by the Auto printer
-        self.kind = kind                       # the `type` of the config ("u1", "bambu"), shown in the interface
+        self.kind = kind                       # the `type` of the config ("u1paxx", "bambu"), shown in the interface
         self.virtual = virtual                 # the Auto printer: no hardware behind it
         self.name = name.encode("utf-8")[:NAME_MAX].decode("utf-8", "ignore")
         self.adapter = adapter

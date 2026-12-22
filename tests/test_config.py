@@ -16,7 +16,7 @@ BASE = {
     "listen": {"host": "0.0.0.0", "port": 8001},
     "api_key": "SCALEKEY", "ui_password": "pw", "spoolman": "http://spoolman.test:7912",
     "printers": [
-        {"id": 1, "name": "U1", "type": "u1", "url": "http://u1.test:7125", "moonraker_key": "MOONKEY", "auto": True},
+        {"id": 1, "name": "U1", "type": "u1paxx", "url": "http://u1.test:7125", "moonraker_key": "MOONKEY", "auto": True},
         {"id": 2, "name": "X1C", "type": "bambu", "host": "x1c.test", "serial": "SER1",
          "access_code_file": "x1c.code", "assignments_file": "x1c.json", "set_location": True},
     ],
@@ -32,7 +32,7 @@ def payload_of(cfg):
     view["ui_password"] = None
     for p in view["printers"]:
         p.pop("moonraker_key_set", None), p.pop("access_code_set", None)
-        if p["type"] == "u1":
+        if p["type"] == "u1paxx":
             p["moonraker_key"] = None
     return view
 
@@ -196,8 +196,8 @@ class ValidateTest(unittest.TestCase):
             return config.apply_payload(cfg, payload)[0]
 
         # stock -> PAXX: what the stock type had is kept, the key stays
-        paxx = as_type(old, "u1", url="http://u:7125", set_location=False)     # the switches belong to the type
-        self.assertEqual(paxx["printers"][0]["type"], "u1")
+        paxx = as_type(old, "u1paxx", url="http://u:7125", set_location=False)     # the switches belong to the type
+        self.assertEqual(paxx["printers"][0]["type"], "u1paxx")
         self.assertEqual(paxx["printers"][0]["moonraker_key"], "SECRET")
         self.assertEqual(paxx["printers"][0]["saved"], {"u1stock": {"url": "http://u:7125", "assignments_file": "u1.json", "set_location": True}})
         self.assertNotIn("assignments_file", paxx["printers"][0])
@@ -211,25 +211,49 @@ class ValidateTest(unittest.TestCase):
         stock = as_type(paxx, "u1stock", assignments_file="u1.json", set_location=True)
         self.assertTrue(stock["printers"][0]["set_location"])
         self.assertEqual(stock["printers"][0]["assignments_file"], "u1.json")
-        self.assertEqual(stock["printers"][0]["saved"], {"u1": {"url": "http://u:7125"}})
+        self.assertEqual(stock["printers"][0]["saved"], {"u1paxx": {"url": "http://u:7125"}})
         self.assertEqual(stock["printers"][0]["moonraker_key"], "SECRET")
         # a type that does not use the Moonraker key keeps it as well
         bambu = as_type(paxx, "bambu", host="10.0.0.5", serial="S", access_code_file="x.code", assignments_file="b.json")
         self.assertEqual(bambu["printers"][0]["moonraker_key"], "SECRET")
-        self.assertEqual(set(bambu["printers"][0]["saved"]), {"u1", "u1stock"})
+        self.assertEqual(set(bambu["printers"][0]["saved"]), {"u1paxx", "u1stock"})
         self.assertEqual(config.validate(bambu, strict_paths=False)[0], [])
 
     def test_a_changed_type_without_a_saved_part_still_keeps_the_old_values(self):
         old = copy.deepcopy(BASE)
         old["printers"] = [{"id": 7, "name": "U1", "type": "u1stock", "url": "http://u:7125", "assignments_file": "u1.json"}]
-        payload = {"printers": [{"id": 7, "name": "U1", "type": "u1", "url": "http://u:7125"}]}   # a client that knows nothing of `saved`
+        payload = {"printers": [{"id": 7, "name": "U1", "type": "u1paxx", "url": "http://u:7125"}]}   # a client that knows nothing of `saved`
         new = config.apply_payload(old, payload)[0]
         self.assertEqual(new["printers"][0]["saved"]["u1stock"]["assignments_file"], "u1.json")
 
+    def test_the_old_type_name_u1_is_read_as_u1paxx(self):
+        raw = {"listen": {"port": 8001}, "spoolman": "http://s:7912",
+               "printers": [{"id": 1, "name": "U1", "type": "u1", "url": "http://u:7125",
+                             "saved": {"u1": {"url": "http://u:7125"}, "bambu": {"host": "h"}}},
+                            {"id": 2, "name": "B", "type": "bambu", "host": "h", "serial": "S", "access_code_file": "c",
+                             "saved": {"u1": {"url": "http://old:7125"}}}]}
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "config.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(raw, f)
+            cfg = config.load(path)
+        self.assertEqual(cfg["printers"][0]["type"], "u1paxx")
+        self.assertEqual(set(cfg["printers"][0]["saved"]), {"u1paxx", "bambu"})
+        self.assertEqual(set(cfg["printers"][1]["saved"]), {"u1paxx"})
+        self.assertEqual(config.canonical_type("u1"), "u1paxx")
+        self.assertEqual(config.canonical_type("u1stock"), "u1stock")
+        self.assertEqual(config.validate(cfg, strict_paths=False)[0], [])
+
+    def test_a_client_that_still_sends_u1_gets_it_stored_as_u1paxx(self):
+        old = copy.deepcopy(BASE)
+        payload = {"printers": [{"id": 7, "name": "U1", "type": "u1", "url": "http://u:7125"}]}
+        new = config.apply_payload(old, payload)[0]
+        self.assertEqual(new["printers"][0]["type"], "u1paxx")
+
     def test_saved_settings_are_cleaned(self):
         old = copy.deepcopy(BASE)
-        payload = {"printers": [{"id": 7, "name": "U1", "type": "u1", "url": "http://u:7125",
-                                 "saved": {"u1": {"url": "x"}, "nope": {"url": "x"}, "bambu": {"host": "h", "auto": True, "moonraker_key": "k", "evil": 1, "serial": ["a"]},
+        payload = {"printers": [{"id": 7, "name": "U1", "type": "u1paxx", "url": "http://u:7125",
+                                 "saved": {"u1paxx": {"url": "x"}, "nope": {"url": "x"}, "bambu": {"host": "h", "auto": True, "moonraker_key": "k", "evil": 1, "serial": ["a"]},
                                            "klipper": "text"}}]}
         new = config.apply_payload(old, payload)[0]
         self.assertEqual(new["printers"][0]["saved"], {"bambu": {"host": "h", "auto": True}})
@@ -268,7 +292,7 @@ class ValidateTest(unittest.TestCase):
 
     def test_too_many_printers_for_the_scale(self):
         cfg = copy.deepcopy(BASE)
-        cfg["printers"] = [{"id": i, "name": "P%d" % i, "type": "u1", "url": "http://x:1"} for i in range(1, 9)]
+        cfg["printers"] = [{"id": i, "name": "P%d" % i, "type": "u1paxx", "url": "http://x:1"} for i in range(1, 9)]
         cfg["auto"]["id"] = 9
         _e, warnings = self.check(cfg)
         self.assertIn("at most 8", " ".join(warnings))

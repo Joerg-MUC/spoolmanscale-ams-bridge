@@ -9,11 +9,12 @@ from .klipper import KlipperAdapter
 from .moonraker import MoonrakerClient
 from .u1 import U1Adapter
 from .u1stock import U1StockAdapter
+from ..config import canonical_type
 
 
 def build_adapter(spec: Dict[str, Any], tag_owners=None, spool_lookup=None) -> Adapter:
-    kind = spec.get("type")
-    if kind == "u1":
+    kind = canonical_type(spec.get("type"))
+    if kind == "u1paxx":
         return U1Adapter(MoonrakerClient(spec["url"], api_key=spec.get("moonraker_key", "")),
                          tag_owners=tag_owners)
     if kind == "u1stock":

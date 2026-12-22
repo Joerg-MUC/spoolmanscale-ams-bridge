@@ -14,8 +14,10 @@ import os
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-PRINTER_TYPES = ("u1", "u1stock", "bambu", "klipper")
-MOONRAKER_TYPES = ("u1", "u1stock", "klipper")
+PRINTER_TYPES = ("u1paxx", "u1stock", "bambu", "klipper")
+MOONRAKER_TYPES = ("u1paxx", "u1stock", "klipper")
+# Names an older config may carry: `u1` was the U1 on the PAXX firmware before it was called `u1paxx`
+LEGACY_TYPES = {"u1": "u1paxx"}
 # Switches that belong to the type a printer has (a U1 on stock firmware sets the location, one on PAXX leaves it to SpoolLink)
 PER_TYPE_FLAGS = ("auto", "set_location")
 AMS_MODULES = ("", "ams", "n3f", "ams_lite")     # what a Bambu unit is called when the printer does not say
@@ -27,15 +29,32 @@ DEFAULT_AUTO: Dict[str, Any] = {"enabled": False, "id": 0, "name": "Auto", "wind
 
 # keys a printer entry may carry, per type
 COMMON_KEYS = ("id", "name", "type", "set_location", "auto")
-TYPE_KEYS = {"u1": ("url", "moonraker_key"),
+TYPE_KEYS = {"u1paxx": ("url", "moonraker_key"),
              "u1stock": ("url", "moonraker_key", "assignments_file"),
              "klipper": ("url", "moonraker_key", "slots", "assignments_file", "afc"),
              "bambu": ("host", "serial", "access_code_file", "assignments_file", "ams_module", "write_filament")}
 
 
+def canonical_type(kind: Any) -> Any:
+    """The current name of a printer type (an older name is mapped, anything else stays as it is)."""
+    return LEGACY_TYPES.get(kind, kind) if isinstance(kind, str) else kind
+
+
+def normalize(cfg: Dict[str, Any]) -> Dict[str, Any]:
+    """Renames old type names in the printers and in what they keep for other types (in place)."""
+    for spec in cfg.get("printers") or []:
+        if not isinstance(spec, dict):
+            continue
+        spec["type"] = canonical_type(spec.get("type"))
+        saved = spec.get("saved")
+        if isinstance(saved, dict):
+            spec["saved"] = {canonical_type(k): v for k, v in saved.items()}
+    return cfg
+
+
 def load(path: str) -> Dict[str, Any]:
     with open(path, encoding="utf-8") as f:
-        return json.load(f)
+        return normalize(json.load(f))
 
 
 def save(path: str, cfg: Dict[str, Any]) -> None:
@@ -155,7 +174,8 @@ def apply_payload(old: Dict[str, Any], payload: Dict[str, Any]) -> Tuple[Dict[st
     Secrets: a missing or null value keeps the old one. `api_key` set to "" removes the key.
     Raises ValueError for values of the wrong kind.
     """
-    new = copy.deepcopy(old)
+    new = normalize(copy.deepcopy(old))
+    payload = normalize(copy.deepcopy(payload))
     listen = payload.get("listen") or {}
     new["listen"] = {"host": _text(listen.get("host", "0.0.0.0"), "listen host") or "0.0.0.0",
                      "port": _int(listen.get("port", 8001), "listen port")}
@@ -273,7 +293,7 @@ def validate(cfg: Dict[str, Any], base_dir: str = ".", codes: Optional[Dict[int,
         kind = spec.get("type")
         if kind not in PRINTER_TYPES:
             errors.append("%s: the type must be one of %s." % (label, ", ".join(PRINTER_TYPES)))
-        if kind in ("u1", "u1stock", "klipper") and not re.match(r"^https?://[^\s/]+", str(spec.get("url", ""))):
+        if kind in MOONRAKER_TYPES and not re.match(r"^https?://[^\s/]+", str(spec.get("url", ""))):
             errors.append("%s: the Moonraker address must start with http:// or https://." % label)
         if kind == "u1stock":
             if not spec.get("assignments_file"):

@@ -10,17 +10,17 @@ The keys that belong to the whole bridge (`listen`, `spoolman`, `auto`, ...) are
 |---|---|
 | `id` | unique number from 1. The scale knows the printer by it, so do not reuse or renumber it later. The virtual Auto printer (`auto.id`) needs an id that no printer uses |
 | `name` | what the scale shows, cut to 23 bytes |
-| `type` | `u1` (shown as **U1 PAXX**), `u1stock` (**U1 Stock**), `bambu` (**Bambu Lab**) or `klipper` (**Klipper**), see below. The web interface shows the names in brackets |
+| `type` | `u1paxx` (shown as **U1 PAXX**), `u1stock` (**U1 Stock**), `bambu` (**Bambu Lab**) or `klipper` (**Klipper**), see below. The web interface shows the names in brackets. An older config with `u1` is still read as `u1paxx` |
 | `auto` | optional, `true`: the printer may receive the spool noted by the Auto printer |
 | `set_location` | optional, `true`: after an assignment the bridge sets the spool's `location` in Spoolman to the printer's name |
 
 A relative file name (`access_code_file`, `assignments_file`) is relative to the folder of `config.json`.
 Keep the **total number of slots at 8 or fewer** per printer, the scale shows 10 to 12 slots at best.
 
-## U1 PAXX: Snapmaker U1 with the PAXX extended firmware, type `u1`
+## U1 PAXX: Snapmaker U1 with the PAXX extended firmware, type `u1paxx`
 
 ```json
-{"id": 1, "name": "U1", "type": "u1", "url": "http://u1.local:7125", "auto": true}
+{"id": 1, "name": "U1", "type": "u1paxx", "url": "http://u1.local:7125", "auto": true}
 ```
 
 | Key | |
@@ -80,6 +80,12 @@ taken from the printer, nothing has to be set for them.
 | `afc` | `false` ignores the AFC lanes |
 | `assignments_file` | needed from two slots on without AFC |
 | `moonraker_key` | optional |
+
+## Change the type
+
+**Change the type of a printer** (for example a U1 from Stock to PAXX after a firmware change): pick the new type in the
+card of the web interface and "Save and restart". The settings of the old type are kept until the printer is removed, so
+changing back restores them. In the file, change `type` and the keys that belong to the new type.
 
 ## Add another printer
 

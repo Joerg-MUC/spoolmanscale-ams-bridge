@@ -170,7 +170,7 @@ def detected(snap: Dict[str, Any], kind: str = "", source: str = "") -> str:
     """What the printer reports, in words: units with their trays and the external spool."""
     units = snap.get("ams", []) or []
     parts = []
-    if kind in ("u1", "u1stock", "klipper") and units:
+    if kind in ("u1paxx", "u1stock", "klipper") and units:
         trays = [t for u in units for t in u.get("tray", [])]
         parts.append("%d slot%s, %d loaded%s" % (len(trays), "" if len(trays) == 1 else "s",
                                                  sum(1 for t in trays if t.get("exists")),
@@ -259,7 +259,7 @@ def run_test(doc: Dict[str, Any], base_dir: str = ".") -> Dict[str, Any]:
             with urllib.request.urlopen(base + "/api/v1/info", timeout=4) as r:
                 info = json.loads(r.read().decode("utf-8"))
             return {"ok": True, "message": "Spoolman %s answers." % info.get("version", "")}
-        if kind in ("u1", "u1stock", "klipper"):
+        if kind in ("u1paxx", "u1stock", "klipper"):
             raw = MoonrakerClient(str(doc.get("url", "")), api_key=str(doc.get("moonraker_key") or "")).query(
                 "print_stats")
             return {"ok": True, "message": "Moonraker answers, state: %s." % (raw.get("print_stats") or {}).get(
@@ -336,7 +336,7 @@ label[title]{cursor:help}th[title]{cursor:help;text-decoration:underline dotted}
 "use strict";
 const $ = (s, r) => (r || document).querySelector(s);
 // How a printer type is named in the status table.
-const TYPE_SHORT = {u1: "U1 PAXX", u1stock: "U1 Stock", bambu: "Bambu Lab", klipper: "Klipper"};
+const TYPE_SHORT = {u1paxx: "U1 PAXX", u1stock: "U1 Stock", bambu: "Bambu Lab", klipper: "Klipper"};
 
 function el(tag, attrs, ...kids) {
   const e = document.createElement(tag);
@@ -452,7 +452,7 @@ const TIPS_G = {
 const TIPS = {
   id: "The id of the printer. It must be unique, the scale lists printers by id.",
   name: "The name of the printer as the scale shows it (cut to 23 bytes). With the location option it is also the location written to Spoolman.",
-  type: "The kind of printer. It cannot be changed, remove the printer and add it again.",
+  type: "The kind of printer: U1 PAXX (a Snapmaker U1 with the PAXX extended firmware), U1 Stock (a U1 with the official firmware), Bambu Lab or Klipper. It can be changed here. The settings of the other types are kept until the printer is removed. A change applies after Save and restart.",
   url: "The Moonraker address of the printer, with http:// and the port (usually 7125).",
   moonraker_key: "Only needed if Moonraker asks for an API key. Empty keeps the current one.",
   afc: "If the printer has the AFC add-on, its lanes are the slots and nothing else is needed.",
@@ -477,7 +477,7 @@ function applyTips(root) {
 // A printer with the defaults of its type. Used by "Add printer" and when the type changes.
 function newPrinter(t, keep) {
   const base = Object.assign({id: 0, name: "", auto: false, set_location: false}, keep, {type: t});
-  return t === "u1" ? Object.assign(base, {url: "http://"}) :
+  return t === "u1paxx" ? Object.assign(base, {url: "http://"}) :
     t === "u1stock" ? Object.assign(base, {url: "http://", assignments_file: "u1stock.assignments.json"}) :
     t === "klipper" ? Object.assign(base, {url: "http://", slots: 0, assignments_file: "klipper.assignments.json"}) :
     Object.assign(base, {host: "", serial: "", access_code_file: "printer.code", assignments_file: "printer.assignments.json"});
@@ -492,7 +492,7 @@ function switchType(p, t, from) {
   const own = saved[t] || {};
   delete saved[t];
   Object.assign(q, own);
-  const mr = ["u1", "u1stock", "klipper"];
+  const mr = ["u1paxx", "u1stock", "klipper"];
   if (!own.url && mr.includes(t) && mr.includes(from)) q.url = p.url;      // same Moonraker, no need to type it again
   if (mr.includes(t) && p.moonraker_key) q.moonraker_key = p.moonraker_key;
   q.moonraker_key_set = p.moonraker_key_set;
@@ -505,7 +505,7 @@ function printerCard(p, idx) {
   const card = el("div", {class: "card", "data-printer": idx});
   card.dataset.keyset = p.moonraker_key_set ? "1" : "";
   card.dataset.codeset = p.access_code_set ? "1" : "";
-  const TYPES = {u1: "Snapmaker U1, PAXX firmware (Moonraker)", u1stock: "Snapmaker U1, stock firmware (Moonraker)", bambu: "Bambu Lab (LAN mode)", klipper: "Klipper with slots (Moonraker)"};
+  const TYPES = {u1paxx: "U1 PAXX: Snapmaker U1 with the PAXX extended firmware (Moonraker)", u1stock: "U1 Stock: Snapmaker U1 with the official firmware (Moonraker)", bambu: "Bambu Lab (LAN mode)", klipper: "Klipper with slots (Moonraker)"};
   // The type can change at any time. The settings of the type left behind stay in `saved` until the printer is removed.
   const typeSel = el("label", {}, "Type", el("select", {"data-k": "type",
       onchange: ev => {
@@ -517,7 +517,7 @@ function printerCard(p, idx) {
     el("div", {class: "hint"}, "Changing the type keeps the settings of the other types until the printer is removed."));
   if (p.saved) card.dataset.saved = JSON.stringify(p.saved);
   const fields = [field("Id", "id", p.id, "number", "Unique, the scale lists printers by id"), field("Name", "name", p.name, "text"), typeSel];
-  if (p.type === "u1") {
+  if (p.type === "u1paxx") {
     fields.push(field("Moonraker address", "url", p.url, "text", "e.g. http://u1.local:7125"),
                 secret("Moonraker key", "moonraker_key", p.moonraker_key_set, "Only if Moonraker asks for one"));
   } else if (p.type === "u1stock") {
@@ -633,7 +633,7 @@ function renderSettings(warnings) {
       el("button", {type: "button", onclick: () => {
         draft = collect();
         const ids = draft.printers.map(p => p.id).concat([draft.auto.id]);
-        draft.printers.push(newPrinter("u1", {id: Math.max(0, ...ids) + 1}));
+        draft.printers.push(newPrinter("u1paxx", {id: Math.max(0, ...ids) + 1}));
         renderSettings();
         const cards = document.querySelectorAll("#form [data-printer]");
         cards[cards.length - 1].scrollIntoView({block: "center"});

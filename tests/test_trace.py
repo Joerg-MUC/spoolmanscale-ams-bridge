@@ -140,7 +140,7 @@ class TraceUiTest(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.path = os.path.join(self.dir.name, "config.json")
         cfg = {"listen": {"host": "127.0.0.1", "port": 8001}, "ui_password": "pw", "spoolman": "",
-               "printers": [{"id": 1, "name": "U1", "type": "u1", "url": "http://127.0.0.1:9"}]}
+               "printers": [{"id": 1, "name": "U1", "type": "u1paxx", "url": "http://127.0.0.1:9"}]}
         config.save(self.path, cfg)
         self.bridge, _w = build_bridge(cfg, self.path, None, Events())
         self.srv = server.serve(self.bridge, "127.0.0.1", 0)

@@ -6,7 +6,7 @@
   "spoolman": "http://spoolman.local:7912",
   "default_location": "Lager",
   "printers": [
-    {"id": 1, "name": "U1 colorDragon", "type": "u1", "url": "http://u1.local:7125", "auto": true},
+    {"id": 1, "name": "U1 colorDragon", "type": "u1paxx", "url": "http://u1.local:7125", "auto": true},
     {"id": 2, "name": "X1C", "type": "bambu", "host": "x1c.local", "serial": "<printer serial>",
      "access_code_file": "x1c.code", "assignments_file": "x1c.assignments.json",
      "set_location": true, "auto": true},

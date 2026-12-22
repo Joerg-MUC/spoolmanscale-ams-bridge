@@ -25,7 +25,7 @@ from tests.fake_broker import FakeBroker  # noqa: E402
 CFG = {
     "listen": {"host": "127.0.0.1", "port": 8001},
     "api_key": "SCALEKEY", "ui_password": "letmein", "spoolman": "http://127.0.0.1:9",
-    "printers": [{"id": 1, "name": "U1", "type": "u1", "url": "http://127.0.0.1:9",
+    "printers": [{"id": 1, "name": "U1", "type": "u1paxx", "url": "http://127.0.0.1:9",
                   "moonraker_key": "MOONKEY", "auto": True}],
     "auto": {"enabled": True, "id": 2, "name": "Auto", "window_s": 120, "settle_s": 8},
 }
@@ -130,7 +130,7 @@ class UiTest(unittest.TestCase):
         self.assertEqual(ui.detected(snap, "bambu"),
                          "AMS 2 Pro 0: 4 trays, 2 loaded; AMS Lite 1: 4 trays, 0 loaded; "
                          "AMS HT 128: 1 tray, 1 loaded; external spool")
-        self.assertEqual(ui.detected({"ams": [unit(0, 6, 5)]}, "u1"), "6 slots, 5 loaded")
+        self.assertEqual(ui.detected({"ams": [unit(0, 6, 5)]}, "u1paxx"), "6 slots, 5 loaded")
         self.assertEqual(ui.detected({"ams": [unit(0, 4, 4), unit(1, 2, 1)]}, "klipper", "AFC"),
                          "6 slots, 5 loaded (from AFC)")
         self.assertEqual(ui.detected({"ams": [], "connected": False}, "bambu"), "nothing reported yet")
@@ -266,7 +266,7 @@ class UiTest(unittest.TestCase):
         code, doc, _raw = self.call("POST", "/ui/api/test", {"kind": "spoolman", "url": "http://127.0.0.1:9"})
         self.assertEqual(code, 200)
         self.assertFalse(doc["ok"])
-        code, doc, _raw = self.call("POST", "/ui/api/test", {"kind": "u1", "url": "http://127.0.0.1:9"})
+        code, doc, _raw = self.call("POST", "/ui/api/test", {"kind": "u1paxx", "url": "http://127.0.0.1:9"})
         self.assertFalse(doc["ok"])
         code, doc, _raw = self.call("POST", "/ui/api/test", {"kind": "nope"})
         self.assertFalse(doc["ok"])
