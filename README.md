@@ -170,6 +170,11 @@ reboot of the U1 was not tried.
 
 A relative file name (`access_code_file`, `assignments_file`) is relative to the folder of the config file.
 
+**Adding a printer:** append an entry to `printers` with a new `id`, a `name` and a `type`, then restart the bridge.
+The scale shows it the next time it asks (when the AMS view is opened, or within five minutes). The web interface
+does the same with "Add printer". The keys of each type, an example entry for each and the steps with a check are in
+[`docs/printers.md`](docs/printers.md).
+
 Keep the number of slots per printer at **8 or fewer**. The scale builds its slot view in internal
 RAM and shows 10 to 12 slots at best while a spool is being assigned.
 
