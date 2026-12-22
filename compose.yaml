@@ -1,0 +1,13 @@
+services:
+  ams-bridge:
+    build: .
+    image: spoolmanscale-ams-bridge:latest
+    container_name: ams-bridge
+    restart: unless-stopped
+    # The bridge only opens connections to the printers and to Spoolman, the scale connects
+    # to the published port. Change both numbers when "listen.port" in the config differs.
+    ports:
+      - "8001:8001"
+    volumes:
+      # config.json, access code files and assignments files, owned by uid 10001
+      - ./data:/data

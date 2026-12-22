@@ -1,0 +1,1 @@
+{"result": {"eventtime": 335361.081328829, "status": {"print_stats": {"filename": "part.gcode", "total_duration": 9594.558354409002, "print_duration": 9482.817646314, "filament_used": 26200.91705000041, "state": "complete", "exception": {}, "message": "", "info": {"total_layer": 50, "current_layer": 0}}}}}

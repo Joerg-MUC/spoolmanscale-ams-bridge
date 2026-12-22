@@ -1,0 +1,21 @@
+{
+  "listen": {"host": "0.0.0.0", "port": 8001},
+  "api_key": "",
+  "ui_password": "change-me",
+  "trace": false,
+  "spoolman": "http://spoolman.local:7912",
+  "default_location": "Lager",
+  "printers": [
+    {"id": 1, "name": "U1 colorDragon", "type": "u1", "url": "http://u1.local:7125", "auto": true},
+    {"id": 2, "name": "X1C", "type": "bambu", "host": "x1c.local", "serial": "<printer serial>",
+     "access_code_file": "x1c.code", "assignments_file": "x1c.assignments.json",
+     "set_location": true, "auto": true},
+    {"id": 4, "name": "A1 mini", "type": "bambu", "host": "a1.local", "serial": "<printer serial>",
+     "access_code_file": "a1.code", "assignments_file": "a1.assignments.json", "ams_module": "ams_lite"},
+    {"id": 6, "name": "U1 stock", "type": "u1stock", "url": "http://u1-stock.local:7125",
+     "assignments_file": "u1stock.assignments.json", "set_location": true, "auto": true},
+    {"id": 5, "name": "Toolchanger", "type": "klipper", "url": "http://toolchanger.local:7125",
+     "slots": 0, "assignments_file": "toolchanger.assignments.json"}
+  ],
+  "auto": {"enabled": true, "id": 3, "name": "Auto", "window_s": 120, "settle_s": 8}
+}
