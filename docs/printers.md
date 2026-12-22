@@ -10,14 +10,14 @@ The keys that belong to the whole bridge (`listen`, `spoolman`, `auto`, ...) are
 |---|---|
 | `id` | unique number from 1. The scale knows the printer by it, so do not reuse or renumber it later. The virtual Auto printer (`auto.id`) needs an id that no printer uses |
 | `name` | what the scale shows, cut to 23 bytes |
-| `type` | `u1`, `u1stock`, `bambu` or `klipper`, see below |
+| `type` | `u1` (shown as **U1 PAXX**), `u1stock` (**U1 Stock**), `bambu` (**Bambu Lab**) or `klipper` (**Klipper**), see below. The web interface shows the names in brackets |
 | `auto` | optional, `true`: the printer may receive the spool noted by the Auto printer |
 | `set_location` | optional, `true`: after an assignment the bridge sets the spool's `location` in Spoolman to the printer's name |
 
 A relative file name (`access_code_file`, `assignments_file`) is relative to the folder of `config.json`.
 Keep the **total number of slots at 8 or fewer** per printer, the scale shows 10 to 12 slots at best.
 
-## Snapmaker U1 with the PAXX extended firmware: `u1`
+## U1 PAXX: Snapmaker U1 with the PAXX extended firmware, type `u1`
 
 ```json
 {"id": 1, "name": "U1", "type": "u1", "url": "http://u1.local:7125", "auto": true}
@@ -27,14 +27,15 @@ Keep the **total number of slots at 8 or fewer** per printer, the scale shows 10
 |---|---|
 | `url` | required, the Moonraker address with `http://` and the port (usually `7125`) |
 
+Pick this type when the U1 runs the PAXX extended firmware, and `u1stock` (below) when it runs the official one.
 The tags in the four channels are read by the printer itself, the spool ids come from Spoolman through the
 firmware's SpoolLink. Assigning on the scale runs the firmware's `SET_SPOOL_ID` macro. Nothing is kept by the bridge.
 `set_location` is normally left off here, SpoolLink sets the location.
 
-## Snapmaker U1 with the official firmware: `u1stock`
+## U1 Stock: Snapmaker U1 with the official firmware, type `u1stock`
 
 ```json
-{"id": 2, "name": "U1 stock", "type": "u1stock", "url": "http://u1.local:7125",
+{"id": 2, "name": "U1 Stock", "type": "u1stock", "url": "http://u1.local:7125",
  "assignments_file": "u1stock.assignments.json", "set_location": true, "auto": true}
 ```
 
@@ -44,7 +45,7 @@ firmware's SpoolLink. Assigning on the scale runs the firmware's `SET_SPOOL_ID` 
 | `assignments_file` | required, a small JSON file the bridge creates and keeps. The assignment lives only there, nothing is written to the printer |
 | `moonraker_key` | optional, API key of Moonraker if it asks for one |
 
-## Bambu Lab (X1, P1, A1 series): `bambu`
+## Bambu Lab (X1, P1, A1 series), type `bambu`
 
 ```json
 {"id": 3, "name": "X1C", "type": "bambu", "host": "x1c.local", "serial": "<printer serial>",
@@ -65,7 +66,7 @@ The printer must be in LAN mode. It allows only a few MQTT clients at the same t
 Do not connect BamBuddy to the same printer (README, Bambu adapter). The number of AMS units and trays is
 taken from the printer, nothing has to be set for them.
 
-## Klipper printer with Moonraker: `klipper`
+## Klipper printer with Moonraker, type `klipper`
 
 ```json
 {"id": 4, "name": "Toolchanger", "type": "klipper", "url": "http://toolchanger.local:7125",
