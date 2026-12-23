@@ -305,7 +305,7 @@ th{font-weight:600;color:var(--mut);font-size:.85rem}
 .tray{display:inline-block;width:1.1rem;height:1.1rem;border-radius:50%;border:2px solid var(--fg);margin-right:.2rem;vertical-align:middle}
 .tray.empty{border-style:dashed;border-color:var(--mut);background:none}
 .dot{display:inline-block;width:.65rem;height:.65rem;border-radius:50%;margin-right:.4rem;background:var(--bad)}.dot.on{background:var(--ok)}
-.ev{font-family:ui-monospace,monospace;font-size:.85rem;margin:0;padding:0;list-style:none}.ev li{padding:.12rem 0}
+.ev{font-family:ui-monospace,monospace;font-size:.85rem;margin:0;padding:0;list-style:none}.ev li{padding:.12rem 0 .12rem 10ch;text-indent:-10ch;white-space:pre-wrap;overflow-wrap:anywhere}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.7rem 1rem}
 label{display:block;font-size:.85rem;color:var(--mut)}label input[type=text],label input[type=number],label input[type=password],label select{display:block;width:100%;margin-top:.15rem;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:.35rem;padding:.35rem .5rem}
 label.chk{display:flex;gap:.5rem;align-items:center;color:var(--fg)}
@@ -326,7 +326,7 @@ label[title]{cursor:help}th[title]{cursor:help;text-decoration:underline dotted}
   <div class="hint">Records every change of the trays, the printer state and, for Bambu printers, the tray and RFID fields of the MQTT reports, with milliseconds. For finding out how a load looks on the wire. Off by default, nothing secret is written.</div>
   <div class="row"><button id="tracebtn" type="button">Switch on</button><button id="traceclear" type="button">Clear</button>
    <a class="btn" href="/ui/api/trace.txt" target="_blank" rel="noopener">Download all</a><span class="mut" id="tracestate"></span></div>
-  <pre class="ev" id="trace" style="max-height:18rem;overflow:auto;margin-top:.6rem;white-space:pre-wrap"></pre></div>
+  <pre class="ev" id="trace" style="max-height:18rem;overflow:auto;margin-top:.6rem;white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>
 </section>
 <section id="settings" hidden>
  <div id="form" class="mut">Loading ...</div>
