@@ -7,3 +7,4 @@ config.json
 config.json.bak
 config.json.tmp
 ams-bridge-u1.tar.gz
+.DS_Store
