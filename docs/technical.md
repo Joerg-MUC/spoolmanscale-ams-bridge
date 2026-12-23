@@ -1,0 +1,82 @@
+# Technical details
+
+How the bridge decides things, and the limits of the scale it talks to. The behaviour of each printer type is in [`adapters.md`](adapters.md).
+
+## Auto: weigh, take the spool off, load it
+
+The scale can send `assign` for a fixed printer and tray only. It cannot say "this spool was just
+weighed". For the workflow *weigh a spool, take it off the scale, load it into any printer* the bridge
+therefore offers a **virtual printer "Auto"** with one tray that is always reported empty.
+
+1. Weigh the spool. Taking it off the scale opens the tray question (setting "Into the AMS after weighing").
+2. Tap the tray of the printer "Auto". The scale sends `assign`, the bridge notes the spool for `window_s`
+   seconds. A newer note replaces the old one.
+3. Load the spool. The first tray of a printer with `auto: true` that goes from empty to loaded (or whose
+   material, colour or tags change) is the candidate. After `settle_s` seconds the spool is assigned to it, like
+   a manual assignment (and with `set_location` the location is set).
+
+Rules: a load that the printer reports without a spool id (a Bambu spool without chip, a U1 tray without a known tag) takes the note. A printer that names the spool itself (U1 with a tag, Bambu AMS with chip) is not overridden: if it
+reports the same spool the note is used up, if it reports another spool the note keeps waiting. Printers that
+are printing, paused or not reachable are skipped. If two trays change in the same moment, nothing is guessed.
+The state of the trays is read when the note is made, so a spool loaded *before* the tap does not count.
+Tapping a real tray still assigns directly, Auto does not change that.
+
+## Tag UIDs in Spoolman
+
+The bridge finds a spool by the tag UIDs it carries and reads them from every place a setup may keep
+them, so it works with the native tags and with the older extra fields alike:
+
+| Where | Spoolman field | Written by |
+|---|---|---|
+| Native tags (preferred, Spoolman 0.27 or newer) | `tags[].uid` | the scale (primary source "Spoolman NFC (native)"), SpoolLink with `tag_store: native` |
+| `card_uids` | extra field, comma separated | SpoolLink with `tag_store: card_uids` (its default) |
+| `rfid_tag` | extra field, comma separated | the scale with "Also write the chip UID" (for Happy Hare) |
+
+The result is the union of all three, upper case. A field that does not exist (or is empty) adds nothing, so
+deleting an extra field is safe. A UID that belongs to more than one spool is not guessed.
+
+The bridge only reads these fields. It never writes a tag. Keep a Bambu spool's two chips as two native
+tags of the same spool, otherwise the spool is found from one side only.
+
+## Location of the spools
+
+For printers with `set_location` the bridge keeps the `location` of the spools in Spoolman in line with the trays
+(a check every few seconds, a change counts after it has been stable for 15 seconds):
+
+- A spool in a tray gets the printer's name as its location when it does not have it. That includes a spool the printer
+  names by itself (a Bambu chip) and one assigned on the scale. The check is repeated every ten minutes.
+- A spool that was on such a printer and sits in **no tray of any printer** any more gets `default_location`, but only when
+  its location is still the name of the printer it was registered on. Any other location stays (put there by hand, or the
+  name of another printer). Trays of printers without `set_location` count as "still on a printer", but are never changed.
+- Nothing is decided while a printer cannot be reached: a spool is "gone" only when every printer answered.
+- A spool that leaves while the bridge is down is not reset afterwards.
+
+## Trace
+
+For finding out how a load looks on the wire. Off by default; switch it on on the Status page of the web
+interface, or start with it on (`"trace": true` in the config). While it is on, the bridge writes with
+milliseconds (and also to its own output):
+
+- every change of a printer's connection, state and trays as the scale would see them (read once a second),
+- for Bambu printers every change of the tray and RFID fields of the MQTT report, in the order it arrives
+  (`tray_exist_bits`, `tray_read_done_bits`, `tray_reading_bits`, `tray_type`, `tray_color`, `tray_uuid`, ...).
+
+The last 800 lines are kept in memory (`Download all` on the page), switching off stops the recording.
+Nothing secret is written: no serial number, no access code, tag ids are cut to eight characters.
+
+## Slots per printer on the scale
+
+How many slots the scale can show for one printer depends on its firmware build. The view holds one printer at a
+time, so the limit applies to a single printer and not to all printers together.
+
+- On the `dev` build `v0.9.4-beta.9` a dummy printer with up to 108 slots (12 units of 9 trays, the caps of the
+  firmware), all of them filled, was shown and assigned on a WT32-SC01 Plus without a memory error (tested on
+  2026-12-23, with a scanned tag once at 108 slots). Tiles that no longer fit the internal heap come from PSRAM there.
+- **v0.9.0 and older** build the tiles in internal RAM only (the last official release without the change is `v0.9.0`,
+  its AMS view has the same code as the pre-release `v0.9.0-beta.1`, on which this was measured). They built 10 to 12
+  slots while a spool was being assigned and showed "Not enough memory for every bay" above that. With such a
+  firmware keep a printer at **8 slots or fewer**.
+- **v0.9.1 and later** contain the change (checked in the source of the tags, `v0.9.1` to `v0.9.3`, not measured on
+  those releases).
+- The bridge cannot know the firmware of the scale. It warns about a Klipper printer with more than 8 slots and
+  names the versions concerned.

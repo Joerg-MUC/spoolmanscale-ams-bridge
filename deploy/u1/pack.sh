@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the bundle for a Snapmaker U1 on the computer: ./pack.sh [output.tar.gz]
-# Unpack it on the U1 and run install.sh (see README, "On a Snapmaker U1").
+# Unpack it on the U1 and run install.sh (see docs/installation.md, "On a Snapmaker U1").
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"

@@ -1,8 +1,9 @@
 # Configuring printers
 
 Printers are the `printers` list of `config.json`. Each entry is one printer the scale shows. You can edit the
-file, or use the web interface ("Add printer", see the README), which writes the same file.
-The keys that belong to the whole bridge (`listen`, `spoolman`, `auto`, ...) are in the README under Config.
+file, or use the web interface ("Add printer", see [`web-interface.md`](web-interface.md)), which writes the same file.
+The keys that belong to the whole bridge (`listen`, `spoolman`, `auto`, ...) are in
+[`configuration.md`](configuration.md). What each type reads and writes is in [`adapters.md`](adapters.md).
 
 ## Keys every printer has
 
@@ -10,12 +11,14 @@ The keys that belong to the whole bridge (`listen`, `spoolman`, `auto`, ...) are
 |---|---|
 | `id` | unique number from 1. The scale knows the printer by it, so do not reuse or renumber it later. The virtual Auto printer (`auto.id`) needs an id that no printer uses |
 | `name` | what the scale shows, cut to 23 bytes |
-| `type` | `u1paxx` (shown as **U1 PAXX**), `u1stock` (**U1 Stock**), `bambu` (**Bambu Lab**) or `klipper` (**Klipper**), see below. The web interface shows the names in brackets. An older config with `u1` is still read as `u1paxx` |
-| `auto` | optional, `true`: the printer may receive the spool noted by the Auto printer |
-| `set_location` | optional, `true`: after an assignment the bridge sets the spool's `location` in Spoolman to the printer's name |
+| `type` | `u1paxx` (shown as **U1 PAXX**), `u1stock` (**U1 Stock**), `bambu` (**Bambu Lab**) or `klipper` (**Klipper**), see below. The web interface shows the names in brackets. An older config with `u1` is still read as `u1paxx` and written as `u1paxx` the next time the config is saved |
+| `auto` | optional, `true`: the printer may receive the spool noted by the Auto printer, see [Auto](technical.md#auto-weigh-take-the-spool-off-load-it). No effect on `klipper` |
+| `set_location` | optional, `true`: after an assignment the bridge sets the spool's `location` in Spoolman to the printer's name, nothing else is written. Useful when the scale's own location writing (`Printer name + unit`, e.g. `X1C AMS 1`) is switched off. See [Location of the spools](technical.md#location-of-the-spools) |
+| `saved` | written by the web interface when the type is changed, see [Change the type](#change-the-type). Never needs to be written by hand |
 
 A relative file name (`access_code_file`, `assignments_file`) is relative to the folder of `config.json`.
-Keep the **total number of slots at 8 or fewer** per printer, the scale shows 10 to 12 slots at best.
+How many slots a printer may have depends on the firmware of the scale, see
+[Slots per printer on the scale](technical.md#slots-per-printer-on-the-scale).
 
 ## U1 PAXX: Snapmaker U1 with the PAXX extended firmware, type `u1paxx`
 
@@ -28,9 +31,8 @@ Keep the **total number of slots at 8 or fewer** per printer, the scale shows 10
 | `url` | required, the Moonraker address with `http://` and the port (usually `7125`) |
 
 Pick this type when the U1 runs the PAXX extended firmware, and `u1stock` (below) when it runs the official one.
-The tags in the four channels are read by the printer itself, the spool ids come from Spoolman through the
-firmware's SpoolLink. Assigning on the scale runs the firmware's `SET_SPOOL_ID` macro. Nothing is kept by the bridge.
-`set_location` is normally left off here, SpoolLink sets the location.
+`set_location` is normally left off here, SpoolLink sets the location. How assigning works:
+[U1 PAXX adapter](adapters.md#u1-paxx-adapter-type-u1paxx).
 
 ## U1 Stock: Snapmaker U1 with the official firmware, type `u1stock`
 
@@ -60,10 +62,10 @@ firmware's SpoolLink. Assigning on the scale runs the firmware's `SET_SPOOL_ID` 
 | `access_code_file` | required, a file that holds the LAN access code of the printer and nothing else. Mode 600 |
 | `assignments_file` | the assignments of spools to trays, kept by the bridge |
 | `ams_module` | optional, only for a printer that reports no `module_type` for its unit: `ams`, `n3f`, `ams_lite` |
-| `write_filament` | optional, `true` writes material and colour of the assigned spool into the tray. Off by default, read the Bambu adapter section of the README first |
+| `write_filament` | optional, `true` writes material and colour of the assigned spool into the tray. Off by default, read [Writing material and colour](adapters.md#writing-material-and-colour-to-the-printer) first |
 
-The printer must be in LAN mode. It allows only a few MQTT clients at the same time, the bridge is one.
-Do not connect BamBuddy to the same printer (README, Bambu adapter). The number of AMS units and trays is
+The printer must be in LAN mode. Do not connect BamBuddy to the same printer, see
+[BamBuddy](adapters.md#bambuddy). The number of AMS units and trays is
 taken from the printer, nothing has to be set for them.
 
 ## Klipper printer with Moonraker, type `klipper`
@@ -83,13 +85,19 @@ taken from the printer, nothing has to be set for them.
 
 ## Change the type
 
-**Change the type of a printer** (for example a U1 from Stock to PAXX after a firmware change): pick the new type in the
-card of the web interface and "Save and restart". The settings of the old type are kept until the printer is removed, so
-changing back restores them. In the file, change `type` and the keys that belong to the new type.
+Change the type of a printer, for example a U1 from Stock to PAXX after a firmware change: pick the new type in the
+card of the web interface and "Save and restart". In the file, change `type` and the keys that belong to the new type.
+
+The settings of the type left behind (address, assignments file, host, serial, ..., and the switches "Takes part in Auto"
+and "Set the spool's location", which belong to the type: a U1 Stock sets the location, one on PAXX leaves it to
+SpoolLink) stay in the entry under `saved` until the printer is removed, so changing back restores them. The
+Moonraker key stays as well and is never shown, access codes stay in their file. A type that was never used starts
+with its defaults (both switches off); the Moonraker address is taken over between Moonraker types.
 
 ## Add another printer
 
-1. Give the printer a new `id` and a `name`, and pick the `type`.
+1. Give the printer a new `id` and a `name`, and pick the `type`. In the web interface: **Add printer** adds a card,
+   the type is picked in the card.
 2. Copy the entry of its type from above into `printers`. For a Bambu printer create the file named in
    `access_code_file` (`chmod 600`). Every printer that keeps assignments gets an `assignments_file` of its own.
 3. Restart the bridge (web interface: Save and restart, or restart the service or the container).
