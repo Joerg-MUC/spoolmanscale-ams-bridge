@@ -308,7 +308,7 @@ def validate(cfg: Dict[str, Any], base_dir: str = ".", codes: Optional[Dict[int,
                 if slots > 1 and not spec.get("assignments_file"):
                     errors.append("%s: with more than one slot an assignments file is needed." % label)
                 if slots > 8:
-                    warnings.append("%s: the scale shows 10 to 12 slots at best while a spool is assigned." % label)
+                    warnings.append("%s: SpoolmanScale v0.9.0 and older shows 10 to 12 slots at best while a spool is assigned (changed in v0.9.1)." % label)
             if spec.get("auto"):
                 warnings.append("%s: a Klipper printer cannot see a loaded slot, it does not take part in Auto." % label)
             if strict_paths and spec.get("assignments_file") and _inside(base_dir, str(spec["assignments_file"])) is None:

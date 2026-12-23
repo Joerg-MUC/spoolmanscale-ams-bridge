@@ -283,6 +283,15 @@ class ValidateTest(unittest.TestCase):
         self.assertIn("password", text)
         self.assertIn("Spoolman", text)
 
+    def test_many_klipper_slots_warn_about_the_old_scale_firmware(self):
+        cfg = copy.deepcopy(BASE)
+        cfg["printers"].append({"id": 7, "name": "Rack", "type": "klipper", "url": "http://x:1",
+                                "slots": 9, "assignments_file": "rack.assignments.json"})
+        text = " ".join(self.check(cfg)[1])
+        self.assertIn("v0.9.0 and older", text)
+        cfg["printers"][-1]["slots"] = 8
+        self.assertNotIn("v0.9.0 and older", " ".join(self.check(cfg)[1]))
+
     def test_a_default_location_without_set_location_is_pointless(self):
         cfg = copy.deepcopy(BASE)
         cfg["default_location"] = "Lager"
