@@ -6,7 +6,7 @@ How the bridge decides things, and the limits of the scale it talks to. The beha
 
 The scale can send `assign` for a fixed printer and tray only. It cannot say "this spool was just
 weighed". For the workflow *weigh a spool, take it off the scale, load it into any printer* the bridge
-therefore offers a **virtual printer "Auto"** with one tray that is always reported empty.
+therefore offers a **virtual printer "Auto"** with one tray. It is empty, or it shows the spool that is waiting.
 
 1. Weigh the spool. Taking it off the scale opens the tray question (setting "Into the AMS after weighing").
 2. Tap the tray of the printer "Auto". The scale sends `assign`, the bridge notes the spool for `window_s`
@@ -21,8 +21,18 @@ are printing or not reachable are skipped (a paused print takes part). If two tr
 The state of the trays is read when the note is made, so a spool loaded *before* the tap does not count.
 Tapping a real tray still assigns directly, Auto does not change that.
 
-Auto is meant for `bambu` and `u1stock`. Leave it off for `u1paxx`, where SpoolLink on the printer and Auto get in
-each other's way.
+On `u1paxx` it depends on the configuration of PAXX: where SpoolLink assigns spools itself, it and Auto get in each
+other's way, leave `auto` off for that printer then.
+
+While the note waits, the Auto tray shows the spool with its material, colour and remaining weight. It is empty
+again once the spool is assigned, the note is withdrawn or `window_s` has passed.
+
+## One tray per spool
+
+A spool sits in one tray only, across all printers. After an assignment the bridge releases the spool from the
+tray of any other printer, the same way `unassign` does there. While that other printer is printing, the new
+assignment is refused (503) and nothing is written. A printer that cannot be reached does not block the
+assignment: the old tray may still list the spool, the event list says so. The Auto note alone releases nothing.
 
 ## Tag UIDs in Spoolman
 

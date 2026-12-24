@@ -8,7 +8,7 @@ What each printer type reads, writes and assumes. The keys and an example entry 
   `print_task_config`, the progress and state from `print_stats` and `virtual_sdcard`. While printing,
   `tray_now` is the active toolhead; otherwise `255`.
 - Assigning runs `SET_SPOOL_ID CHANNEL=n SPOOL_ID=id` (PAXX firmware) and reads the channel back.
-  The same spool in another channel is cleared first (one tray per spool).
+  The same spool in another channel is cleared first ([one tray per spool](technical.md#one-tray-per-spool)).
 - **The macro links the tag that the reader sees at the channel to the spool and takes it from any
   other spool.** The adapter therefore refuses (HTTP 400) when that tag belongs to a different spool
   in Spoolman, and when Spoolman does not answer (502). A tag nobody holds is linked, as intended.
@@ -23,7 +23,7 @@ What each printer type reads, writes and assumes. The keys and an example entry 
 - Known limit: when new filament reaches a channel, the firmware sets the head's pressure advance to the default of
   the material. After a filament change in a paused print the print goes on with that default, not with the value
   from the g-code. The bridge does not see the load and does not put the value back.
-- Leave `auto` off for this type, see [Auto](technical.md#auto-weigh-take-the-spool-off-load-it).
+- `auto` depends on the PAXX configuration, see [Auto](technical.md#auto-weigh-take-the-spool-off-load-it).
 - A printer that cannot be reached is listed with `connected: false`, its last known state is kept and
   writes answer 503.
 

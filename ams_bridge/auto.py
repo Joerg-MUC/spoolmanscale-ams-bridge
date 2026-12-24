@@ -1,9 +1,9 @@
 """Hand a freshly weighed spool to the next tray that gets loaded.
 
 The scale cannot tell the bridge that a spool was weighed: the protocol only knows `assign`
-for a fixed tray. So the bridge offers a virtual printer ("Auto") with one tray that is always
-reported empty. Tapping that tray on the scale sends `assign`, and the bridge keeps the spool
-as a note for a few seconds. The next tray that goes from empty to loaded on a printer that
+for a fixed tray. So the bridge offers a virtual printer ("Auto") with one tray. Tapping
+that tray on the scale sends `assign`, and the bridge keeps the spool as a note for a few seconds.
+The tray shows the spool while the note waits and is empty otherwise. The next tray that goes from empty to loaded on a printer that
 takes part (`auto: true`) gets the spool.
 
 One note at a time: weighing the next spool replaces it.
@@ -68,18 +68,33 @@ class AutoState:
 
 
 class AutoAdapter(Adapter):
-    """The virtual printer: one unit with one tray (0/0) that is always empty.
+    """The virtual printer: one unit with one tray (0/0) that shows the waiting spool."""
 
-    The tray stays empty on purpose: the scale lets you tap only empty trays.
-    """
-
-    def __init__(self, state: AutoState, events: Events):
+    def __init__(self, state: AutoState, events: Events, inventory: Any = None):
         self.state = state
         self.events = events
+        self.inventory = inventory      # for material and colour of the waiting spool
 
     def status(self) -> Dict[str, Any]:
         return {"ams_exists": True, "tray_now": 255, "gcode_state": "IDLE", "mc_percent": 0,
-                "ams": [make_unit(0, [empty_tray(0)])], "vt_tray": []}
+                "ams": [make_unit(0, [self._tray()])], "vt_tray": []}
+
+    def _tray(self) -> Dict[str, Any]:
+        tray = empty_tray(0)
+        spool_id = self.state.current()
+        if spool_id is None:
+            return tray
+        tray.update({"exists": True, "spool_id": spool_id})
+        spool = self.inventory.spool(spool_id)[1] if self.inventory else None
+        filament = (spool or {}).get("filament") or {}
+        material = str(filament.get("material") or "")
+        vendor = str((filament.get("vendor") or {}).get("name") or "")
+        color = str(filament.get("color_hex") or "").lstrip("#").upper()
+        if len(color) == 6:
+            color += "FF"
+        tray.update({"tray_type": material, "tray_sub_brands": (vendor + " " + material).strip()[:19],
+                     "tray_color": color if len(color) == 8 else "00000000"})
+        return tray
 
     @staticmethod
     def _check(ams_id: int, tray_id: int) -> None:

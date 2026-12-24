@@ -95,10 +95,10 @@ class AutoAdapterTest(unittest.TestCase):
         self.assertFalse(trays[0]["exists"])
         self.assertEqual((doc["ams"][0]["id"], trays[0]["id"]), (0, 0))
 
-    def test_assign_makes_a_note_and_the_tray_stays_empty(self):
+    def test_assign_makes_a_note_and_the_tray_shows_it(self):
         self.adapter.assign(22, 0, 0)
         self.assertEqual(self.state.current(), 22)
-        self.assertFalse(self.adapter.status()["ams"][0]["tray"][0]["exists"])
+        self.assertEqual(self.adapter.status()["ams"][0]["tray"][0]["spool_id"], 22)
 
     def test_other_trays_do_not_exist(self):
         with self.assertRaises(AdapterError) as ctx:
@@ -110,6 +110,87 @@ class AutoAdapterTest(unittest.TestCase):
         self.adapter.assign(22, 0, 0)
         self.assertEqual(self.adapter.unassign(0, 0), 22)
         self.assertIsNone(self.state.current())
+
+
+class OneTrayPerSpoolTest(unittest.TestCase):
+    def setUp(self):
+        self.a, self.b = ScriptedAdapter(), ScriptedAdapter()
+        self.a.unassigned = []
+
+        def unassign(ams_id, tray_id):
+            self.a.unassigned.append((ams_id, tray_id))
+            self.a.trays[tray_id]["spool_id"] = None
+
+        self.a.unassign = unassign
+        self.one, self.two = Printer(1, "one", self.a), Printer(2, "two", self.b)
+        self.events = Events()
+        inventory = FakeInventory()
+        inventory.spool = lambda spool_id, fresh=False: ("ok", {"id": spool_id})
+        self.bridge = Bridge([self.one, self.two], inventory, events=self.events)
+        self.a.load(2, spool_id=7)
+
+    def test_the_spool_leaves_the_other_printer(self):
+        self.bridge.assign(self.two, 7, 0, 1)
+        self.assertEqual(self.b.assigned, [(7, 0, 1)])
+        self.assertEqual(self.a.unassigned, [(0, 2)])
+
+    def test_a_printing_holder_refuses_before_anything_is_written(self):
+        self.a.state = "RUNNING"
+        with self.assertRaises(AdapterError) as caught:
+            self.bridge.assign(self.two, 7, 0, 1)
+        self.assertEqual(caught.exception.code, 503)
+        self.assertEqual((self.b.assigned, self.a.unassigned), ([], []))
+
+    def test_a_paused_holder_releases_it(self):
+        self.a.state = "PAUSE"
+        self.bridge.assign(self.two, 7, 0, 1)
+        self.assertEqual(self.a.unassigned, [(0, 2)])
+
+    def test_an_offline_holder_does_not_block(self):
+        self.one.snapshot()
+        self.a.online, self.a.state = False, "RUNNING"
+        self.one.forget()
+
+        def fail(ams_id, tray_id):
+            raise AdapterError(503, "offline")
+
+        self.a.unassign = fail
+        self.bridge.assign(self.two, 7, 0, 1)
+        self.assertEqual(self.b.assigned, [(7, 0, 1)])
+        self.assertIn("still listed in one 0/2", str(self.events.recent()))
+
+    def test_a_known_offline_holder_is_not_asked_again(self):
+        self.one.snapshot()
+        self.a.online = False
+        self.one.forget()
+        self.one.snapshot()
+        asked = []
+        self.a.status = lambda: asked.append(1)
+        self.one._read_at = 1.0                        # long ago, a normal snapshot would ask again
+        self.bridge.assign(self.two, 7, 0, 1)
+        self.assertEqual(asked, [])
+
+    def test_a_failed_assignment_releases_nothing(self):
+        self.b.fail = AdapterError(502, "no")
+        with self.assertRaises(AdapterError):
+            self.bridge.assign(self.two, 7, 0, 1)
+        self.assertEqual(self.a.unassigned, [])
+
+
+class AutoTrayTest(unittest.TestCase):
+    def test_the_tray_shows_the_waiting_spool_until_the_note_ends(self):
+        clock, inventory = Clock(), FakeInventory()
+        inventory.spool = lambda spool_id, fresh=False: ("ok", {"filament": {
+            "material": "PETG", "color_hex": "c61528", "vendor": {"name": "Nobufil"}}})
+        adapter = AutoAdapter(AutoState(window_s=60, clock=clock), Events(), inventory)
+        adapter.assign(7, 0, 0)
+        tray = adapter.status()["ams"][0]["tray"][0]
+        self.assertEqual((tray["exists"], tray["spool_id"], tray["tray_type"], tray["tray_color"]),
+                         (True, 7, "PETG", "C61528FF"))
+        self.assertEqual(tray["tray_sub_brands"], "Nobufil PETG")
+        clock.now += 61
+        tray = adapter.status()["ams"][0]["tray"][0]
+        self.assertEqual((tray["exists"], tray["spool_id"]), (False, None))
 
 
 class WatcherTest(unittest.TestCase):

@@ -9,10 +9,11 @@ import json
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import __version__, ui
 from .adapters.base import Adapter, AdapterError
+from .auto import BUSY_STATES, EXTERNAL_AMS
 from .events import Events
 from .trace import Trace
 from .inventory import Inventory
@@ -57,6 +58,13 @@ class Printer:
             doc["name"] = self.name
             return doc
 
+    def last_known(self) -> Dict[str, Any]:
+        """For a look at the other printers: one known to be offline is not asked again, that would only
+        make the caller wait for the timeout. The regular polls notice when it is back."""
+        if self._read_at and not self.connected:
+            return dict(self._status or {}, connected=False, name=self.name)
+        return self.snapshot()
+
     def forget(self) -> None:
         with self.lock:
             self._read_at = 0.0
@@ -91,12 +99,19 @@ class Bridge:
             raise AdapterError(404, "spool %s not found" % spool_id)
         if status == "down":
             raise AdapterError(502, "inventory not answering")
+        # One tray per spool, across all printers. A note on the Auto printer moves nothing yet.
+        elsewhere = [] if p.virtual else self._held_elsewhere(p, spool_id)
+        for other, _ams, _tray, doc in elsewhere:
+            if doc["connected"] and doc.get("gcode_state") in BUSY_STATES:
+                raise AdapterError(503, "spool %d is in %s, which is printing" % (spool_id, other.full_name))
         try:
             p.adapter.assign(spool_id, ams_id, tray_id)
         finally:
             p.forget()
         if not p.virtual:
             self.events.add("Spool %d -> %s %d/%d" % (spool_id, p.full_name, ams_id, tray_id))
+        for other, other_ams, other_tray, _doc in elsewhere:
+            self._release(spool_id, other, other_ams, other_tray)
         if getattr(p.adapter, "sets_printer_filament", False):
             _sent, note = p.adapter.push_filament(spool, ams_id, tray_id)
             self.events.add("%s %d/%d: %s" % (p.full_name, ams_id, tray_id, note))
@@ -105,6 +120,30 @@ class Bridge:
                 self.events.add("Could not set the location of spool %s" % spool_id)
             elif self.location_watcher is not None:
                 self.location_watcher.register(spool_id, p.full_name)
+
+    def _held_elsewhere(self, target: Printer, spool_id: int) -> List[Tuple[Printer, int, int, Dict[str, Any]]]:
+        """The trays of the other printers that hold this spool."""
+        found = []
+        for p in self.printers.values():
+            if p is target or p.virtual:
+                continue
+            doc = p.last_known()
+            trays = [(int(u["id"]), t) for u in doc.get("ams", []) for t in u.get("tray", [])]
+            trays += [(EXTERNAL_AMS, t) for t in doc.get("vt_tray", [])]
+            found += [(p, ams, int(t["id"]), doc) for ams, t in trays if t.get("spool_id") == spool_id]
+        return found
+
+    def _release(self, spool_id: int, p: Printer, ams_id: int, tray_id: int) -> None:
+        """Takes the spool out of the tray of another printer. A failure does not undo the new assignment."""
+        where = "%s %d/%d" % (p.full_name, ams_id, tray_id)
+        try:
+            p.adapter.unassign(ams_id, tray_id)
+        except AdapterError as e:
+            self.events.add("Spool %d is still listed in %s: %s" % (spool_id, where, e.message))
+            return
+        finally:
+            p.forget()
+        self.events.add("Spool %d released from %s" % (spool_id, where))
 
     def unassign(self, p: Printer, ams_id: int, tray_id: int) -> Optional[int]:
         try:

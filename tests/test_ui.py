@@ -247,7 +247,7 @@ class UiTest(unittest.TestCase):
         self.assertEqual(doc["auto"]["spool_id"], 22)
         code, doc, _raw = self.call("GET", "/api/v1/ams-source/printers/2/status", auth=None, key="SCALEKEY")
         self.assertEqual(code, 200)
-        self.assertFalse(doc["ams"][0]["tray"][0]["exists"])
+        self.assertTrue(doc["ams"][0]["tray"][0]["exists"])
         self.assertEqual(doc["name"], "Auto")
 
     def test_auto_is_off_by_default(self):

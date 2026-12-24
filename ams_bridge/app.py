@@ -48,7 +48,7 @@ def build_bridge(cfg: Dict[str, Any], config_path: str = "", restart: Optional[C
                           on_expire=lambda spool: events.add(
                               "Auto: spool %d was not loaded in time, the note is dropped" % spool))
         printers.append(Printer(int(auto_cfg["id"]), str(auto_cfg.get("name") or "Auto"),
-                                AutoAdapter(state, events), kind="auto", virtual=True))
+                                AutoAdapter(state, events, inventory), kind="auto", virtual=True))
 
     for p in printers:
         if hasattr(p.adapter, "note"):                  # Bambu: answers of the printer and failed writes become events
