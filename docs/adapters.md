@@ -18,6 +18,12 @@ What each printer type reads, writes and assumes. The keys and an example entry 
   not unlink a tag. The firmware resets the head's pressure advance with this command, so the
   adapter reads the value before and sets it again. A flow calibration value stored on the printer for that head is
   overwritten by the firmware and cannot be restored this way.
+- Unassigning does not move the spool in Spoolman: the filament is still in the toolhead. SpoolLink moves it when
+  the filament is unloaded or another spool is assigned to the channel, also during a pause.
+- Known limit: when new filament reaches a channel, the firmware sets the head's pressure advance to the default of
+  the material. After a filament change in a paused print the print goes on with that default, not with the value
+  from the g-code. The bridge does not see the load and does not put the value back.
+- Leave `auto` off for this type, see [Auto](technical.md#auto-weigh-take-the-spool-off-load-it).
 - A printer that cannot be reached is listed with `connected: false`, its last known state is kept and
   writes answer 503.
 

@@ -21,6 +21,9 @@ are printing or not reachable are skipped (a paused print takes part). If two tr
 The state of the trays is read when the note is made, so a spool loaded *before* the tap does not count.
 Tapping a real tray still assigns directly, Auto does not change that.
 
+Auto is meant for `bambu` and `u1stock`. Leave it off for `u1paxx`, where SpoolLink on the printer and Auto get in
+each other's way.
+
 ## Tag UIDs in Spoolman
 
 The bridge finds a spool by the tag UIDs it carries and reads them from every place a setup may keep

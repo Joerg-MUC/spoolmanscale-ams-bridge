@@ -12,7 +12,7 @@ The keys that belong to the whole bridge (`listen`, `spoolman`, `auto`, ...) are
 | `id` | unique number from 1. The scale knows the printer by it, so do not reuse or renumber it later. The virtual Auto printer (`auto.id`) needs an id that no printer uses |
 | `name` | what the scale shows, cut to 23 bytes |
 | `type` | `u1paxx` (shown as **U1 PAXX**), `u1stock` (**U1 Stock**), `bambu` (**Bambu Lab**) or `klipper` (**Klipper**), see below. The web interface shows the names in brackets. An older config with `u1` is still read as `u1paxx` and written as `u1paxx` the next time the config is saved |
-| `auto` | optional, `true`: the printer may receive the spool noted by the Auto printer, see [Auto](technical.md#auto-weigh-take-the-spool-off-load-it). No effect on `klipper` |
+| `auto` | optional, `true`: the printer may receive the spool noted by the Auto printer, see [Auto](technical.md#auto-weigh-take-the-spool-off-load-it). No effect on `klipper`, leave it off on `u1paxx` |
 | `set_location` | optional, `true`: after an assignment the bridge sets the spool's `location` in Spoolman to the printer's name, nothing else is written. Useful when the scale's own location writing (`Printer name + unit`, e.g. `X1C AMS 1`) is switched off. See [Location of the spools](technical.md#location-of-the-spools) |
 | `saved` | written by the web interface when the type is changed, see [Change the type](#change-the-type). Never needs to be written by hand |
 
@@ -23,7 +23,7 @@ How many slots a printer may have depends on the firmware of the scale, see
 ## U1 PAXX: Snapmaker U1 with the PAXX extended firmware, type `u1paxx`
 
 ```json
-{"id": 1, "name": "U1", "type": "u1paxx", "url": "http://u1.local:7125", "auto": true}
+{"id": 1, "name": "U1", "type": "u1paxx", "url": "http://u1.local:7125"}
 ```
 
 | Key | |
@@ -33,6 +33,9 @@ How many slots a printer may have depends on the firmware of the scale, see
 Pick this type when the U1 runs the PAXX extended firmware, and `u1stock` (below) when it runs the official one.
 `set_location` is normally left off here, SpoolLink sets the location. How assigning works:
 [U1 PAXX adapter](adapters.md#u1-paxx-adapter-type-u1paxx).
+
+Leave `auto` off for this type. SpoolLink on the printer and the Auto assignment of the bridge get in each other's
+way. On a U1, use Auto only with the stock firmware (`u1stock`).
 
 ## U1 Stock: Snapmaker U1 with the official firmware, type `u1stock`
 
