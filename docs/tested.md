@@ -24,8 +24,12 @@ comes from that setup and from the tests in `tests/`, which use a simulated Moon
 
 ## Scale side
 
-Releasing a spool from the other printers and showing the waiting spool in the Auto tray are covered by tests with
-simulated printers only, neither has been tried with the scale.
+Tried with the scale, an X1C and a U1 PAXX:
+
+- The Auto tray showed the spool that was waiting, and it was gone after the window had passed.
+- A spool assigned on the X1C was assigned on the U1: the X1C tray was released, nothing was sent to the X1C.
+  **Not tested:** the other direction, where releasing it empties a U1 channel, and the refusal while the other
+  printer is printing (tests with simulated printers only).
 
 The slot view of the scale was tried with a dummy printer of up to 108 slots, see
 [Slots per printer on the scale](technical.md#slots-per-printer-on-the-scale).
