@@ -24,7 +24,9 @@ OBJECTS = "print_stats&print_task_config&toolhead&virtual_sdcard"
 # Klipper's print_stats.state as the Bambu-style gcode_state the scale shows.
 STATE_MAP = {"standby": "IDLE", "printing": "RUNNING", "paused": "PAUSE",
              "complete": "FINISH", "cancelled": "IDLE", "error": "FAILED"}
-BUSY = ("printing", "paused")
+BUSY = ("printing", "paused")           # a job is running, for the status
+# States in which the bridge writes to the printer, a paused print included (filament runout).
+WRITABLE = ("standby", "paused", "complete", "cancelled", "error")
 
 
 def extruder_index(name: str) -> Optional[int]:
@@ -41,6 +43,12 @@ def _at(seq: Any, i: int, default: Any) -> Any:
         return seq[i]
     except (IndexError, TypeError, KeyError):
         return default
+
+
+def check_writable(state: str) -> None:
+    """Refuses while printing or when the state is unknown."""
+    if state not in WRITABLE:
+        raise AdapterError(503, "printer is printing" if state == "printing" else "printer state unknown")
 
 
 def channel_count(cfg: Dict[str, Any]) -> int:
@@ -107,11 +115,10 @@ class U1Adapter(Adapter):
             raise AdapterError(404, "tray %d/%d not found" % (ams_id, tray_id))
         return tray_id
 
-    def _idle_config(self) -> Dict[str, Any]:
-        """The task config, only when the printer is not printing."""
+    def _write_config(self) -> Dict[str, Any]:
+        """The task config, only while the bridge may write to the printer."""
         raw = self.client.query("print_stats&print_task_config")
-        if (raw.get("print_stats") or {}).get("state") in BUSY:
-            raise AdapterError(503, "printer is printing")
+        check_writable((raw.get("print_stats") or {}).get("state", ""))
         return raw.get("print_task_config") or {}
 
     def _spool_at(self, channel: int) -> int:
@@ -145,10 +152,20 @@ class U1Adapter(Adapter):
     def _clear(self, channel: int) -> None:
         # The line of SET_SPOOL_ID for SPOOL_ID=0 that only empties the channel. The macro
         # itself would also unlink the scanned RFID card from Spoolman.
+        extruder = "extruder%d" % channel if channel else "extruder"
+        before = self._pressure_advance(extruder)
         self.client.gcode("SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=%d FILAMENT_SPOOL_ID=0 FORCE=1" % channel)
+        # The command also resets the head's pressure advance. The value belongs to nozzle and filament
+        # and came with the g-code, the bridge has nothing better to set, so it is put back.
+        if before is not None and self._pressure_advance(extruder) != before:
+            self.client.gcode("SET_PRESSURE_ADVANCE EXTRUDER=%s ADVANCE=%.6g" % (extruder, before))
+
+    def _pressure_advance(self, extruder: str) -> Optional[float]:
+        value = (self.client.query(extruder).get(extruder) or {}).get("pressure_advance")
+        return float(value) if isinstance(value, (int, float)) else None
 
     def assign(self, spool_id: int, ams_id: int, tray_id: int) -> None:
-        cfg = self._idle_config()
+        cfg = self._write_config()
         channel = self._channel(ams_id, tray_id, cfg)
         self._check_tag(spool_id, channel)
         # One tray per spool: the same spool in another channel has to go first.
@@ -165,7 +182,7 @@ class U1Adapter(Adapter):
             time.sleep(self.poll_s)
 
     def unassign(self, ams_id: int, tray_id: int) -> Optional[int]:
-        cfg = self._idle_config()
+        cfg = self._write_config()
         channel = self._channel(ams_id, tray_id, cfg)
         held = int(_at(cfg.get("filament_spool_id"), channel, 0) or 0)
         if held:

@@ -18,7 +18,7 @@ from .adapters.base import Adapter, AdapterError, empty_tray, make_unit
 from .events import Events
 
 EXTERNAL_AMS = 255                      # the protocol's id of the external spool holder
-BUSY_STATES = ("RUNNING", "PAUSE", "PREPARE")
+BUSY_STATES = ("RUNNING", "PREPARE")      # a paused print takes part: that is where a runout spool is loaded
 
 Key = Tuple[int, int, int]              # printer id, ams id, tray id
 

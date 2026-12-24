@@ -23,8 +23,11 @@ from tests.fakes import FakeInventory  # noqa: E402
 from tests.test_bambu import FULL, SERIAL, UUID_A, tray  # noqa: E402
 
 
-def spool(material="PETG", color="00ff00", sid=7):
-    return {"id": sid, "filament": {"material": material, "color_hex": color}}
+def spool(material="PETG", color="00ff00", sid=7, vendor=""):
+    filament = {"material": material, "color_hex": color}
+    if vendor:
+        filament["vendor"] = {"name": vendor}
+    return {"id": sid, "filament": filament}
 
 
 class CommandTest(unittest.TestCase):
@@ -53,6 +56,23 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(cali, {"print": {
             "sequence_id": "0", "command": "extrusion_cali_sel", "tray_id": 6, "ams_id": 1, "slot_id": 2,
             "cali_idx": -1, "filament_id": "GFG99", "nozzle_diameter": "0.4"}})
+
+    def test_the_same_material_keeps_profile_temperatures_and_pressure_advance(self):
+        current = {"tray_type": "PETG", "tray_info_idx": "GFG00", "cali_idx": 3,
+                   "nozzle_temp_min": "230", "nozzle_temp_max": "270"}
+        setting, cali = filament_commands(spool(), 0, 1, "0.4", current=current)
+        self.assertEqual([setting["print"][k] for k in ("tray_info_idx", "nozzle_temp_min", "nozzle_temp_max")],
+                         ["GFG00", 230, 270])
+        self.assertEqual((cali["print"]["cali_idx"], cali["print"]["filament_id"]), (3, "GFG00"))
+
+    def test_the_same_material_without_a_reported_selection_selects_nothing(self):
+        commands = filament_commands(spool(), 0, 1, "0.4", current={"tray_type": "PETG", "tray_info_idx": "GFG00"})
+        self.assertEqual([c["print"]["command"] for c in commands], ["ams_filament_setting"])
+
+    def test_another_material_takes_the_default(self):
+        current = {"tray_type": "PLA", "tray_info_idx": "GFL00", "cali_idx": 3}
+        setting, cali = filament_commands(spool(), 0, 1, "0.4", current=current)
+        self.assertEqual((setting["print"]["tray_info_idx"], cali["print"]["cali_idx"]), ("GFG99", -1))
 
     def test_the_sub_brand_without_a_vendor(self):
         self.assertEqual(filament_commands(spool(material="PETG-CF"), 0, 0)[0]["print"]["tray_sub_brands"], "PETG-CF")
@@ -126,6 +146,43 @@ class WriteTest(PrinterBase):
         self.assertEqual(self.broker.qos[-2:], [1, 1])                     # acknowledged publishes, like Bambu Studio
         self.assertEqual((commands[0]["ams_id"], commands[0]["tray_id"], commands[0]["tray_color"]), (0, 3, "00FF00FF"))
         self.assertEqual((commands[1]["tray_id"], commands[1]["slot_id"], commands[1]["cali_idx"]), (3, 3, -1))
+
+    def calibrated(self, vendor="eSun"):
+        """Tray 0/3 (PLA blue) with a selected calibration, known to the bridge as `vendor` PLA."""
+        self.broker.push({"ams": {"ams": [{"id": "0", "tray": [{"id": "3", "tray_info_idx": "GFL00", "cali_idx": 2}]}]}})
+        time.sleep(0.2)
+        self.adapter.assign(7, 0, 3)
+        ok, note = self.adapter.push_filament(spool(material="PLA", color="0000ff", vendor=vendor), 0, 3)
+        self.assertIn("nothing sent", note)
+
+    def written(self, **kw):
+        ok, note = self.adapter.push_filament(spool(material="PLA", **kw), 0, 3)
+        self.assertTrue(ok, note)
+        return self.sent(2)
+
+    def test_the_same_maker_and_material_keeps_the_pressure_advance(self):
+        self.calibrated()
+        setting, cali = self.written(color="ff0000", vendor="eSun")
+        self.assertEqual((setting["tray_info_idx"], setting["tray_color"]), ("GFL00", "FF0000FF"))
+        self.assertEqual((cali["cali_idx"], cali["filament_id"]), (2, "GFL00"))
+
+    def test_another_maker_takes_the_default_also_in_the_same_colour(self):
+        self.calibrated()
+        setting, cali = self.written(color="0000ff", vendor="Polymaker")
+        self.assertEqual((setting["tray_info_idx"], cali["cali_idx"]), ("GFL99", -1))
+
+    def test_an_unknown_tray_takes_the_default(self):
+        self.broker.push({"ams": {"ams": [{"id": "0", "tray": [{"id": "3", "tray_info_idx": "GFL00", "cali_idx": 2}]}]}})
+        time.sleep(0.2)
+        self.adapter.assign(7, 0, 3)
+        self.assertEqual(self.written(color="ff0000", vendor="eSun")[1]["cali_idx"], -1)
+
+    def test_a_tray_set_up_anew_on_the_printer_takes_the_default(self):
+        self.calibrated()
+        self.broker.push({"ams": {"ams": [{"id": "0", "tray": [{"id": "3", "tray_color": "112233FF"}]}]}})
+        time.sleep(0.2)
+        self.adapter.assign(7, 0, 3)
+        self.assertEqual(self.written(color="ff0000", vendor="eSun")[1]["cali_idx"], -1)
 
     def test_the_assignment_survives_the_change_it_caused(self):
         self.adapter.assign(7, 0, 3)

@@ -17,7 +17,7 @@ therefore offers a **virtual printer "Auto"** with one tray that is always repor
 
 Rules: a load that the printer reports without a spool id (a Bambu spool without chip, a U1 tray without a known tag) takes the note. A printer that names the spool itself (U1 with a tag, Bambu AMS with chip) is not overridden: if it
 reports the same spool the note is used up, if it reports another spool the note keeps waiting. Printers that
-are printing, paused or not reachable are skipped. If two trays change in the same moment, nothing is guessed.
+are printing or not reachable are skipped (a paused print takes part). If two trays change in the same moment, nothing is guessed.
 The state of the trays is read when the note is made, so a spool loaded *before* the tap does not count.
 Tapping a real tray still assigns directly, Auto does not change that.
 

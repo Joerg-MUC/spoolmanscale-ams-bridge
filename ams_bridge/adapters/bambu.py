@@ -383,19 +383,31 @@ class BambuAdapter(Adapter):
             return False, "the tray is empty: the filament is sent when the spool is loaded"
         if _tag(tray.get("tray_uuid")) or _tag(tray.get("tag_uid")):
             return False, "filament not sent: the spool has a Bambu chip, the printer keeps its own data"
+        # The printer does not keep the name, so the bridge remembers per tray whose filament the tray was set
+        # up for. That memory counts while the tray still shows the same type and colour.
+        key = "filament:%d/%d" % (ams_id, tray_id)
+        filament, shown = _filament_of(spool), tray_signature(tray)[:2]
+        with self.assign_store.lock:
+            known = self.assign_store.data.get(key)
+        trusted = bool(known) and known.get("tray") == shown
+        same = trusted and known.get("filament") == filament
+        other = trusted and not same
         try:
-            commands = filament_commands(spool, ams_id, tray_id, report.get("nozzle_diameter"))
+            commands = filament_commands(spool, ams_id, tray_id, report.get("nozzle_diameter"),
+                                         current=_raw_tray(report, ams_id, tray_id) if same else None)
         except ValueError as e:
             return False, "filament not sent: %s" % e
         setting = commands[0]["print"]
         expected = [setting["tray_type"], setting["tray_color"], "", ""]
-        if tray_signature(tray)[:2] == expected[:2]:
+        if shown == expected[:2] and not other:
+            self._remember(key, filament, shown)
             return True, "the tray already shows %s #%s, nothing sent" % (setting["tray_type"], setting["tray_color"][:6])
         try:
             for command in commands:
                 self.client.publish(self.request_topic, json.dumps(command).encode(), qos=1)
         except (MqttError, OSError) as e:
             return False, "filament not sent: %s" % e
+        self._remember(key, filament, expected[:2])
         with self.assign_store.lock:
             entry = self.assign_store.data.get("%d/%d" % (ams_id, tray_id))
             if entry is not None:
@@ -403,6 +415,11 @@ class BambuAdapter(Adapter):
                 self.assign_store.save()
         return True, "filament sent: %s #%s, profile %s" % (setting["tray_type"], setting["tray_color"][:6],
                                                             setting["tray_info_idx"])
+
+    def _remember(self, key: str, filament: List[str], shown: List[str]) -> None:
+        with self.assign_store.lock:
+            self.assign_store.data[key] = {"filament": filament, "tray": list(shown)}
+            self.assign_store.save()
 
     def due_writes(self) -> List[Tuple[int, int, int]]:
         """(spool_id, ams_id, tray_id) of the trays whose spool was assigned while the tray was empty and
@@ -453,6 +470,24 @@ class BambuAdapter(Adapter):
                 "spool_id": 0, "sig": tray_signature(tray) if tray["exists"] else None}
             self.assign_store.save()
         return held
+
+
+def _filament_of(spool: Dict[str, Any]) -> List[str]:
+    """Maker and material of a Spoolman spool, what a pressure advance value belongs to."""
+    filament = spool.get("filament") or {}
+    return [str((filament.get("vendor") or {}).get("name") or "").strip().lower(),
+            str(filament.get("material") or "").strip().lower()]
+
+
+def _raw_tray(report: Dict[str, Any], ams_id: int, tray_id: int) -> Dict[str, Any]:
+    """The tray as the printer reports it, with the fields the status does not carry."""
+    ams = report.get("ams") if isinstance(report.get("ams"), dict) else {}
+    for unit in ams.get("ams", []) or []:
+        if to_int(unit.get("id"), -1) == ams_id:
+            for tray in unit.get("tray", []) or []:
+                if to_int(tray.get("id"), -1) == tray_id:
+                    return tray
+    return {}
 
 
 def _material_filled_in(stored: Any, tray: Dict[str, Any]) -> bool:

@@ -31,7 +31,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .base import Adapter, AdapterError, empty_tray, make_unit
 from .moonraker import MoonrakerClient
-from .u1 import BUSY, STATE_MAP, extruder_index
+from .u1 import BUSY, STATE_MAP, check_writable, extruder_index
 
 PER_UNIT = 4
 MAX_LANES = 16
@@ -185,10 +185,9 @@ class KlipperAdapter(Adapter):
     # -- writing
 
     def _probe(self) -> List[str]:
-        """Refuses while printing, returns the AFC lanes ([] without AFC)."""
+        """Refuses while printing or in an unknown state, returns the AFC lanes ([] without AFC)."""
         raw = self.client.query("print_stats&AFC")
-        if (raw.get("print_stats") or {}).get("state") in BUSY:
-            raise AdapterError(503, "printer is printing")
+        check_writable((raw.get("print_stats") or {}).get("state", ""))
         return self._lanes(raw)
 
     def _slot(self, ams_id: int, tray_id: int, count: int) -> int:

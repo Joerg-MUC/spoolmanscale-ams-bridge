@@ -108,12 +108,18 @@ class SingleSlotTest(unittest.TestCase):
             self.adapter.assign(12, 0, 0)
         self.assertEqual(ctx.exception.code, 502)
 
-    def test_nothing_is_written_while_printing(self):
-        self.moon.objects["print_stats"]["state"] = "printing"
-        with self.assertRaises(AdapterError) as ctx:
-            self.adapter.assign(12, 0, 0)
-        self.assertEqual(ctx.exception.code, 503)
+    def test_nothing_is_written_while_printing_or_unknown(self):
+        for state in ("printing", ""):
+            self.moon.objects["print_stats"]["state"] = state
+            with self.assertRaises(AdapterError) as ctx:
+                self.adapter.assign(12, 0, 0)
+            self.assertEqual(ctx.exception.code, 503)
         self.assertEqual(self.moon.posts, [])
+
+    def test_a_paused_print_takes_a_new_spool(self):
+        self.moon.objects["print_stats"]["state"] = "paused"
+        self.adapter.assign(12, 0, 0)
+        self.assertEqual(self.moon.posts, [{"spool_id": 12}])
 
     def test_unknown_tray(self):
         for ams, tray in ((0, 1), (1, 0)):
@@ -260,11 +266,16 @@ class AfcTest(unittest.TestCase):
         self.assertEqual(ctx.exception.code, 404)
 
     def test_nothing_is_written_while_printing(self):
-        self.moon.objects["print_stats"]["state"] = "paused"
+        self.moon.objects["print_stats"]["state"] = "printing"
         with self.assertRaises(AdapterError) as ctx:
             self.adapter.assign(13, 0, 1)
         self.assertEqual(ctx.exception.code, 503)
         self.assertEqual(self.moon.scripts, [])
+
+    def test_a_paused_print_takes_a_new_spool(self):
+        self.moon.objects["print_stats"]["state"] = "paused"
+        self.adapter.assign(13, 0, 1)
+        self.assertEqual(self.moon.scripts, ["SET_SPOOL_ID LANE=E1 SPOOL_ID=13"])
 
     def test_a_printer_that_ignores_the_change_is_reported(self):
         self.moon.accept_gcode = False

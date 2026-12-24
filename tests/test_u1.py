@@ -110,13 +110,32 @@ class AssignTest(unittest.TestCase):
         adapter(fake).assign(82, 0, 0)
         self.assertEqual(fake.cfg()["filament_spool_id"], [82, 36, 53, 56])
 
-    def test_refused_while_printing_and_nothing_is_sent(self):
-        for state in ("printing", "paused"):
+    def test_refused_while_printing_or_unknown_and_nothing_is_sent(self):
+        for state in ("printing", "", "shutdown"):
             fake = FakeMoonraker(state=state)
             with self.assertRaises(AdapterError) as cm:
                 adapter(fake).assign(70, 0, 2)
             self.assertEqual(cm.exception.code, 503)
             self.assertEqual(fake.scripts, [])
+
+    def test_a_paused_print_is_written_like_an_idle_printer(self):
+        fake = FakeMoonraker(state="paused")
+        adapter(fake).assign(36, 0, 3)                      # 36 moves over from channel 1
+        self.assertEqual(fake.cfg()["filament_spool_id"], [82, 0, 53, 36])
+        self.assertEqual(adapter(fake).unassign(0, 3), 36)
+
+    def test_emptying_a_channel_keeps_the_pressure_advance(self):
+        fake = FakeMoonraker(state="paused")
+        fake.objects["extruder1"]["pressure_advance"] = 0.035
+        adapter(fake).unassign(0, 1)
+        self.assertEqual(fake.objects["extruder1"]["pressure_advance"], 0.035)
+        self.assertEqual(fake.scripts[-1], "SET_PRESSURE_ADVANCE EXTRUDER=extruder1 ADVANCE=0.035")
+
+    def test_moving_a_spool_keeps_the_pressure_advance_of_the_old_head(self):
+        fake = FakeMoonraker()
+        fake.objects["extruder1"]["pressure_advance"] = 0.035
+        adapter(fake).assign(36, 0, 3)                      # 36 moves over from channel 1
+        self.assertEqual(fake.objects["extruder1"]["pressure_advance"], 0.035)
 
     def test_unknown_tray_is_404_and_nothing_is_sent(self):
         fake = FakeMoonraker()
@@ -202,6 +221,12 @@ class UnassignTest(unittest.TestCase):
     def test_refused_while_printing(self):
         with self.assertRaises(AdapterError):
             adapter(FakeMoonraker(state="printing")).unassign(0, 1)
+
+    def test_refused_when_the_state_is_unknown(self):
+        fake = FakeMoonraker(state="")
+        with self.assertRaises(AdapterError):
+            adapter(fake).unassign(0, 1)
+        self.assertEqual(fake.scripts, [])
 
 
 if __name__ == "__main__":

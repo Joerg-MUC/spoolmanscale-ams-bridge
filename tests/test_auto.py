@@ -211,6 +211,20 @@ class WatcherTest(unittest.TestCase):
         self.assertEqual(self.a.assigned, [])
         self.assertEqual(self.state.current(), 5)
 
+    def test_a_paused_printer_takes_the_note(self):
+        state = AutoState(window_s=60)
+        printer = ScriptedAdapter()
+        printer.state = "PAUSE"
+        assigned = []
+        watcher = AutoWatcher(state, [Printer(1, "U1", printer, auto=True)],
+                              lambda p, spool, ams, tray: assigned.append((spool, ams, tray)), Events(), settle_s=0)
+        state.arm(7)
+        watcher.step()                                      # baseline: all trays empty
+        printer.load(1)
+        watcher.printers[0].forget()
+        watcher.step()
+        self.assertEqual(assigned, [(7, 0, 1)])
+
     def test_a_printer_that_goes_offline_is_skipped(self):
         self.arm(5)
         self.a.online = False

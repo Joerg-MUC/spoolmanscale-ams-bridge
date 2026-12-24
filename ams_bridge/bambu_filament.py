@@ -6,6 +6,11 @@ a tray: `ams_filament_setting` (profile, colour, nozzle temperatures, type) and 
 `cali_idx` -1 selects the default value of the filament profile; without it the tray would keep
 the value of the spool that was there before.
 
+A new spool of the same maker and material as the one the tray was set up for keeps what is
+selected there: profile, temperatures and pressure advance. The bridge has no better value than
+the one chosen for that tray. Only the colour changes then. The caller decides this and passes the
+tray as `current`.
+
 Spools from other makers have no profile of the printer, so the generic profile of the material
 is used (`GFL99` for PLA and so on). The slicer sends the real settings when a print starts.
 
@@ -54,8 +59,15 @@ def tray_color(spool: Dict[str, Any]) -> Optional[str]:
     return value + "FF" if re.fullmatch(r"[0-9A-F]{6}", value) else None
 
 
-def filament_commands(spool: Dict[str, Any], ams_id: int, tray_id: int,
-                      nozzle_diameter: Any = None) -> List[Dict[str, Any]]:
+def _number(value: Any) -> Optional[int]:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def filament_commands(spool: Dict[str, Any], ams_id: int, tray_id: int, nozzle_diameter: Any = None,
+                      current: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     """The messages for one tray of an AMS unit (0 to 3). Raises ValueError with the reason if there is no way."""
     key = base_material((spool.get("filament") or {}).get("material"))
     if key is None:
@@ -64,6 +76,13 @@ def filament_commands(spool: Dict[str, Any], ams_id: int, tray_id: int,
     if color is None:
         raise ValueError("the filament has no colour in Spoolman")
     profile, kind, low, high = GENERIC[key]
+    cali_idx: Optional[int] = -1
+    current = current or {}
+    if current.get("tray_type") == kind and current.get("tray_info_idx"):      # keep the selection of the tray
+        profile = str(current["tray_info_idx"])
+        low = _number(current.get("nozzle_temp_min")) or low
+        high = _number(current.get("nozzle_temp_max")) or high
+        cali_idx = _number(current.get("cali_idx"))       # None: not reported, then nothing is selected anew
     try:
         nozzle = "%.1f" % float(nozzle_diameter)
     except (TypeError, ValueError):
@@ -71,11 +90,13 @@ def filament_commands(spool: Dict[str, Any], ams_id: int, tray_id: int,
     vendor = str(((spool.get("filament") or {}).get("vendor") or {}).get("name") or "").strip()
     material = str((spool.get("filament") or {}).get("material") or "").strip()
     sub_brand = ("%s %s" % (vendor, material)).strip()[:32]      # what the printer shows next to the type
-    return [
+    commands = [
         {"print": {"sequence_id": "0", "command": "ams_filament_setting", "ams_id": ams_id, "tray_id": tray_id,
                    "slot_id": tray_id, "tray_info_idx": profile, "tray_type": kind, "tray_sub_brands": sub_brand,
                    "tray_color": color, "nozzle_temp_min": low, "nozzle_temp_max": high}},
-        {"print": {"sequence_id": "0", "command": "extrusion_cali_sel", "tray_id": ams_id * 4 + tray_id,
-                   "ams_id": ams_id, "slot_id": tray_id, "cali_idx": -1, "filament_id": profile,
-                   "nozzle_diameter": nozzle}},
     ]
+    if cali_idx is not None:
+        commands.append({"print": {"sequence_id": "0", "command": "extrusion_cali_sel",
+                                   "tray_id": ams_id * 4 + tray_id, "ams_id": ams_id, "slot_id": tray_id,
+                                   "cali_idx": cali_idx, "filament_id": profile, "nozzle_diameter": nozzle}})
+    return commands

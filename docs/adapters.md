@@ -12,9 +12,12 @@ What each printer type reads, writes and assumes. The keys and an example entry 
 - **The macro links the tag that the reader sees at the channel to the spool and takes it from any
   other spool.** The adapter therefore refuses (HTTP 400) when that tag belongs to a different spool
   in Spoolman, and when Spoolman does not answer (502). A tag nobody holds is linked, as intended.
-- Nothing is written while the printer is printing or paused (503).
+- Nothing is written while the printer is printing or its state is unknown (503). A paused print counts like an
+  idle printer, so a spool can be changed after a filament runout.
 - Unassigning empties the channel with `SET_PRINT_FILAMENT_CONFIG ... FILAMENT_SPOOL_ID=0`, which does
-  not unlink a tag.
+  not unlink a tag. The firmware resets the head's pressure advance with this command, so the
+  adapter reads the value before and sets it again. A flow calibration value stored on the printer for that head is
+  overwritten by the firmware and cannot be restored this way.
 - A printer that cannot be reached is listed with `connected: false`, its last known state is kept and
   writes answer 503.
 
@@ -76,7 +79,7 @@ type `u1stock` works like the Bambu adapter and uses Moonraker only to read.
 
 ### Writing material and colour to the printer
 
-Assigning does not write to the printer unless `write_filament` is switched on for it (off by default, "Write material and colour to the printer" in the interface). Then, after the assignment, the bridge sends two messages to the printer, the pair Bambu Studio sends when a tray is edited: `ams_filament_setting` (generic profile of the spool's material such as `GFL99` for PLA, colour, nozzle temperature range, type) and `extrusion_cali_sel` with `cali_idx` -1 (the default pressure advance of the profile; the slicer sets the real one when a print starts). It is sent only
+Assigning does not write to the printer unless `write_filament` is switched on for it (off by default, "Write material and colour to the printer" in the interface). Then, after the assignment, the bridge sends two messages to the printer, the pair Bambu Studio sends when a tray is edited: `ams_filament_setting` (generic profile of the spool's material such as `GFL99` for PLA, colour, nozzle temperature range, type) and `extrusion_cali_sel` with `cali_idx` -1 (the default pressure advance of the profile; the slicer sets the real one when a print starts). When the new spool has the same maker and material as the one the tray was last set up for, the tray keeps its profile, temperatures and `cali_idx`, only the colour changes. The printer does not keep the spool's name, so the bridge remembers maker and material per tray (in the assignments file); a tray it does not know, or one whose type or colour was changed on the printer, gets the default. It is sent only
 
 - for the trays of an AMS unit 0 to 3 (not the external spool, not an AMS HT),
 - while the printer is idle (`gcode_state` IDLE, FINISH or FAILED; anything else, also an unknown state, sends nothing),
@@ -107,7 +110,8 @@ otherwise from `slots`.
 - **Several slots** (`slots` 2 to 16, no AFC: a toolchanger, a rack): Klipper has no notion of slots, so the bridge keeps
   the assignments in `assignments_file`. A spool sits in one slot only. Material and colour come from the Spoolman spool.
 - Slots are shown as units of four trays (slot 0 to 3 are unit 0, 4 to 7 unit 1, and so on). How many slots the scale shows: [Slots per printer on the scale](technical.md#slots-per-printer-on-the-scale).
-- Nothing is written while the printer is printing or paused (503).
+- Nothing is written while the printer is printing or its state is unknown (503). A paused print counts like an
+  idle printer, so a spool can be changed after a filament runout.
 - Auto does not apply (the bridge cannot see a load): assign by tapping the slot.
 - Happy Hare is not read: it is a manual list.
 - **A Snapmaker U1 with an extra AMS on a head:** use the type `klipper` for it, not `u1paxx` (U1 PAXX). The `u1paxx` type counts the channels of

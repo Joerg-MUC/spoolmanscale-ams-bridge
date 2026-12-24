@@ -30,6 +30,8 @@ class FakeMoonraker:
         # Synthetic tags (7 bytes each, as the U1 reports them), channel n reads 04 00 00 00 00 00 0n.
         self.objects["filament_detect"] = {"info": [
             {"CARD_UID": [4, 0, 0, 0, 0, 0, n]} for n in range(4)]}
+        for name in ("extruder", "extruder1", "extruder2", "extruder3"):
+            self.objects[name] = {"pressure_advance": 0.02}
         self.online = True
         self.accept_set_spool_id = True      # False: the macro runs but the channel stays unchanged
         self.scripts: List[str] = []
@@ -53,7 +55,14 @@ class FakeMoonraker:
             return
         m = re.fullmatch(r"SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=(\d+) FILAMENT_SPOOL_ID=0 FORCE=1", script)
         if m:
-            self.cfg()["filament_spool_id"][int(m.group(1))] = 0
+            n = int(m.group(1))
+            self.cfg()["filament_spool_id"][n] = 0
+            # The firmware runs FLOW_RESET_K with it: the head falls back to the material default.
+            self.objects["extruder%d" % n if n else "extruder"]["pressure_advance"] = 0.02
+            return
+        m = re.fullmatch(r"SET_PRESSURE_ADVANCE EXTRUDER=(extruder\d?) ADVANCE=([0-9.]+)", script)
+        if m:
+            self.objects[m.group(1)]["pressure_advance"] = float(m.group(2))
             return
         raise AssertionError("unexpected gcode: %r" % script)
 
