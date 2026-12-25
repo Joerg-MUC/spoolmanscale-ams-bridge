@@ -208,15 +208,20 @@ class LeaveTest(Base):
         self.run_for(60)
         self.assertEqual(self.inv.writes, [])
 
-    def test_nothing_is_decided_while_a_printer_is_offline(self):
+    def test_another_printer_that_is_offline_does_not_hold_up_the_reset(self):
         self.loaded()
         self.x1c.trays = {}
-        self.u1.connected = False                            # the spool may sit in the U1's tray
-        self.run_for(120)
-        self.assertEqual(self.inv.writes, [])
-        self.u1.connected = True
+        self.u1.connected = False
         self.run_for(20)
         self.assertEqual(self.inv.writes, [(8, "Lager")])
+
+    def test_a_spool_last_seen_in_an_offline_printer_stays(self):
+        self.loaded()
+        self.x1c.trays = {}
+        self.u1.trays = {1: 8}
+        self.u1.connected = False                            # the fake keeps its trays, like Printer.snapshot
+        self.run_for(60)
+        self.assertEqual(self.inv.writes, [])
 
     def test_an_offline_managed_printer_keeps_its_spools(self):
         self.loaded()

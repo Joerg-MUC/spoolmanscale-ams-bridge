@@ -12,10 +12,11 @@ import urllib.request
 from typing import Dict, List, Optional, Set, Tuple
 
 CACHE_S = 30.0
+SLOT_FIELD = "slot"       # extra field of a spool: its place inside the location
 
 
 class Inventory:
-    """Spoolman client with a short cache. Reads, and sets a spool's location when asked to."""
+    """Spoolman client with a short cache. Reads, and sets a spool's location and slot when asked to."""
 
     def __init__(self, base: str, timeout: float = 4.0):
         self.base = base.rstrip("/")
@@ -46,19 +47,49 @@ class Inventory:
 
     def set_location(self, spool_id: int, location: str) -> bool:
         """Sets the `location` of a spool, nothing else. False when Spoolman does not take it."""
+        return self._patch(spool_id, {"location": location}) == 200
+
+    def set_slot(self, spool_id: int, slot: Optional[str]) -> bool:
+        """Sets the extra field `slot` of a spool, or removes it with None. Spoolman keeps the other
+        extra fields. A missing field is created on the first write."""
+        body = {"extra": {SLOT_FIELD: json.dumps(slot) if slot else None}}
+        status = self._patch(spool_id, body)
+        if status == 400 and slot and self._create_slot_field():
+            status = self._patch(spool_id, body)
+        return status == 200
+
+    def _patch(self, spool_id: int, body: dict) -> int:
+        """The HTTP status of a PATCH on a spool, 0 when Spoolman does not answer."""
         if not self.base:
-            return False
+            return 0
         req = urllib.request.Request("%s/api/v1/spool/%d" % (self.base, spool_id), method="PATCH",
-                                     data=json.dumps({"location": location}).encode("utf-8"),
+                                     data=json.dumps(body).encode("utf-8"),
                                      headers={"Content-Type": "application/json"})
         try:
             with urllib.request.urlopen(req, timeout=self.timeout):
                 pass
+        except urllib.error.HTTPError as e:
+            return e.code
         except (urllib.error.URLError, OSError, ValueError):
-            return False
+            return 0
         self._cache.pop(spool_id, None)
         self._all = None
-        return True
+        return 200
+
+    def _create_slot_field(self) -> bool:
+        """True when the field was just created. An existing field is left as it is."""
+        url = self.base + "/api/v1/field/spool"
+        try:
+            with urllib.request.urlopen(url, timeout=self.timeout) as r:
+                if any(f.get("key") == SLOT_FIELD for f in json.loads(r.read().decode("utf-8"))):
+                    return False
+            req = urllib.request.Request("%s/%s" % (url, SLOT_FIELD), method="POST",
+                                         data=json.dumps({"name": "Slot", "field_type": "text"}).encode("utf-8"),
+                                         headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=self.timeout):
+                return True
+        except (urllib.error.URLError, OSError, ValueError):
+            return False
 
     def card_owners(self, card_uid: str) -> Optional[Set[int]]:
         """Ids of the spools that hold this tag UID, None when the inventory does not answer."""
@@ -101,3 +132,13 @@ Happy Hare via rfid_tag). A missing or empty field adds nothing.
             uids.update(x.strip().upper() for x in raw.split(","))
     uids.discard("")
     return uids
+
+
+def slot_value(spool: dict) -> str:
+    """The text of the extra field `slot`, "" when the spool has none."""
+    raw = (spool.get("extra") or {}).get(SLOT_FIELD) or ""
+    try:                                       # Spoolman stores extra values as JSON text
+        raw = json.loads(raw)
+    except ValueError:
+        pass
+    return str(raw or "")

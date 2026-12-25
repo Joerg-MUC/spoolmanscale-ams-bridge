@@ -14,6 +14,7 @@ The keys that belong to the whole bridge (`listen`, `spoolman`, `auto`, ...) are
 | `type` | `u1paxx` (shown as **U1 PAXX**), `u1stock` (**U1 Stock**), `bambu` (**Bambu Lab**) or `klipper` (**Klipper**), see below. The web interface shows the names in brackets. An older config with `u1` is still read as `u1paxx` and written as `u1paxx` the next time the config is saved |
 | `auto` | optional, `true`: the printer may receive the spool noted by the Auto printer, see [Auto](technical.md#auto-weigh-take-the-spool-off-load-it). No effect on `klipper`. On `u1paxx` see the note there |
 | `set_location` | optional, `true`: after an assignment the bridge sets the spool's `location` in Spoolman to the printer's name, nothing else is written. Useful when the scale's own location writing (`Printer name + unit`, e.g. `X1C AMS 1`) is switched off. See [Location of the spools](technical.md#location-of-the-spools) |
+| `set_slot` | optional, keeps the tray of the spool in the extra field `slot`, see [Slot of the spools](technical.md#slot-of-the-spools). Without the key it is on, except for `u1paxx` |
 | `saved` | written by the web interface when the type is changed, see [Change the type](#change-the-type). Never needs to be written by hand |
 
 A relative file name (`access_code_file`, `assignments_file`) is relative to the folder of `config.json`.
@@ -31,7 +32,7 @@ How many slots a printer may have depends on the firmware of the scale, see
 | `url` | required, the Moonraker address with `http://` and the port (usually `7125`) |
 
 Pick this type when the U1 runs the PAXX extended firmware, and `u1stock` (below) when it runs the official one.
-`set_location` is normally left off here, SpoolLink sets the location. How assigning works:
+`set_location` is normally left off here, SpoolLink sets the location. `set_slot` is off by default for the same reason. How assigning works:
 [U1 PAXX adapter](adapters.md#u1-paxx-adapter-type-u1paxx).
 
 Whether `auto` works on this type depends on how PAXX is configured. Where SpoolLink on the printer assigns the
@@ -93,10 +94,10 @@ Change the type of a printer, for example a U1 from Stock to PAXX after a firmwa
 card of the web interface and "Save and restart". In the file, change `type` and the keys that belong to the new type.
 
 The settings of the type left behind (address, assignments file, host, serial, ..., and the switches "Takes part in Auto"
-and "Set the spool's location", which belong to the type: a U1 Stock sets the location, one on PAXX leaves it to
-SpoolLink) stay in the entry under `saved` until the printer is removed, so changing back restores them. The
+"Set the spool's location" and "Set the spool's slot", which belong to the type: a U1 Stock sets location and slot, one
+on PAXX leaves them to SpoolLink) stay in the entry under `saved` until the printer is removed, so changing back restores them. The
 Moonraker key stays as well and is never shown, access codes stay in their file. A type that was never used starts
-with its defaults (both switches off); the Moonraker address is taken over between Moonraker types.
+with its defaults ("Takes part in Auto" and location off, slot on except for U1 PAXX); the Moonraker address is taken over between Moonraker types.
 
 ## Add another printer
 

@@ -53,7 +53,8 @@ tags of the same spool, otherwise the spool is found from one side only.
 
 ## Location of the spools
 
-For printers with `set_location` the bridge keeps the `location` of the spools in Spoolman in line with the trays
+For printers with `set_location` the bridge keeps the `location` of the spools in Spoolman in line with the trays, and
+for printers with `set_slot` the tray inside the printer in the extra field `slot` (see below). Both follow the same timing
 (a check every few seconds, a change counts after it has been stable for 15 seconds):
 
 - A spool in a tray gets the printer's name as its location when it does not have it. That includes a spool the printer
@@ -61,8 +62,31 @@ For printers with `set_location` the bridge keeps the `location` of the spools i
 - A spool that was on such a printer and sits in **no tray of any printer** any more gets `default_location`, but only when
   its location is still the name of the printer it was registered on. Any other location stays (put there by hand, or the
   name of another printer). Trays of printers without `set_location` count as "still on a printer", but are never changed.
-- Nothing is decided while a printer cannot be reached: a spool is "gone" only when every printer answered.
-- A spool that leaves while the bridge is down is not reset afterwards.
+- A spool is "gone" only when the printer it was registered on answers. A printer that cannot be reached keeps its
+  spools, and it does not hold up the other printers. Its last known trays still count as "on a printer".
+- What was written is kept in `places.json` next to the config, so a spool that left while the bridge was down is dealt
+  with after the restart.
+
+## Slot of the spools
+
+The location says which printer, the slot says which tray: one location per printer stays enough. With `set_slot` the
+bridge keeps the extra field `slot` of the spool. It creates the field (`Slot`, text) on the first write, and it changes
+no other extra field.
+
+| Printer | Slot |
+|---|---|
+| Snapmaker U1 | `T1` to `T4`, counted like the tool heads on the printer |
+| Bambu Lab | `A1` to `A4` (second AMS `B1` ...), `HT1` for an AMS HT, `Ext` for the external holder |
+| Klipper | `1` to `16` |
+
+- The slot is written right after an assignment on the scale, and for a spool the printer names by itself once it has
+  been in the tray for 15 seconds.
+- It is removed when the spool has left that printer, but only while it still reads as the bridge wrote it.
+- A slot put there by hand, for example a shelf position, is replaced only when the spool is loaded into a printer.
+- A printer with a single tray has no slot. A spool loaded there loses the slot it had.
+- `set_slot` is on unless the entry says otherwise, except for `u1paxx`: there SpoolLink on the printer is the one to
+  keep it, and two writers would get in each other's way. The stock SpoolLink of PAXX does not keep a slot. Switch
+  `set_slot` on for such a printer if the bridge should.
 
 ## Trace
 

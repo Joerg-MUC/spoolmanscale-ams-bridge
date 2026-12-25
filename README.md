@@ -14,7 +14,7 @@ per printer type to talk to the printer. The scale firmware stays unchanged.
 
 ```
 printer ──(Moonraker or MQTT)──► bridge ──(HTTP, /api/v1/ams-source)──► SpoolmanScale
-                           └────► Spoolman (same inventory as the scale; written only for the spool's location, if switched on)
+                           └────► Spoolman (same inventory as the scale; written only for the spool's location and slot)
 ```
 
 ## What it does
@@ -23,6 +23,7 @@ printer ──(Moonraker or MQTT)──► bridge ──(HTTP, /api/v1/ams-sourc
 - **Assigns a spool to a tray.** Tap a tray on the scale after weighing a spool. What the bridge then does depends on the printer type: it runs `SET_SPOOL_ID` on a Snapmaker U1 with the PAXX firmware, and it keeps the assignment itself for a U1 with the stock firmware and for Bambu Lab printers. On a Bambu printer it can also write the spool's material and colour to the tray (off by default).
 - **Auto.** A virtual printer for the workflow weigh a spool, take it off the scale, load it into any printer: one tap on the scale per spool, the bridge gives the spool to the next tray that gets loaded. See [Auto](docs/technical.md#auto-weigh-take-the-spool-off-load-it).
 - **Location in Spoolman.** Optionally the bridge keeps the `location` of the spools in line with the trays and resets it when a spool has left every printer. See [Location of the spools](docs/technical.md#location-of-the-spools).
+- **Slot in Spoolman.** The tray that holds a spool is kept in the extra field `slot` (`T1`, `A2`, `Ext`), on by default except for a U1 on PAXX. See [Slot of the spools](docs/technical.md#slot-of-the-spools).
 - **Slots from the printer.** Units and trays are taken from what the printer reports (Bambu report, AFC lanes, U1 channels), so nothing about them has to be configured.
 - **Four printer types.** Snapmaker U1 with the PAXX extended firmware, Snapmaker U1 with the stock firmware, Bambu Lab printers in LAN mode, and Klipper printers with Moonraker. Several printers of any type can run side by side.
 - **Web interface.** Status and the whole configuration in the browser, see below.
@@ -52,7 +53,7 @@ Changes are written to `config.json` and apply after a restart, **Save and resta
 - **General:** where the bridge listens, the Spoolman address (**Test Spoolman** checks it), the location for spools that have left every printer, the key of the scale and the password of the page. Each field and its key in `config.json`: [`docs/configuration.md`](docs/configuration.md).
 - **Trace:** whether the trace is on at start.
 - **Auto:** switches the virtual Auto printer on, with its id, its name on the scale, the time window and the settle time. See [`docs/configuration.md`](docs/configuration.md).
-- **Printers:** one card for each printer with id, name, type and the fields of that type (address, serial number, access code, assignments file, **Write material and colour to the printer**, **Takes part in Auto**, **Set the spool's location**). **Test** checks the address, **Remove** deletes the entry, **Add printer** adds a card. Under each card the interface shows what the printer reports ("Found: AMS 0: 4 trays, 4 loaded; external spool"). Each field and its key: [`docs/printers.md`](docs/printers.md).
+- **Printers:** one card for each printer with id, name, type and the fields of that type (address, serial number, access code, assignments file, **Write material and colour to the printer**, **Takes part in Auto**, **Set the spool's location**, **Set the spool's slot**). **Test** checks the address, **Remove** deletes the entry, **Add printer** adds a card. Under each card the interface shows what the printer reports ("Found: AMS 0: 4 trays, 4 loaded; external spool"). Each field and its key: [`docs/printers.md`](docs/printers.md).
 
 ## Test status
 

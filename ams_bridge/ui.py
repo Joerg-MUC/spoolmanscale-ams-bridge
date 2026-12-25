@@ -464,6 +464,7 @@ const TIPS = {
   access_code: "The LAN access code of the printer, shown on its display. It is written to the file above and never shown again.",
   ams_module: "Only used when the printer does not report what a unit is. A newer firmware reports it itself, then this is ignored.",
   auto: "May receive the spool noted by Auto: the first tray that goes from empty to loaded gets it.",
+  set_slot: "Keeps the extra field slot of the spool on the tray that holds it (T1, A2, Ext). The field is created in Spoolman on the first write. Off for U1 on PAXX, where SpoolLink keeps it.",
   set_location: "After an assignment, and for every spool in a tray, the location in Spoolman becomes the name of this printer.",
 };
 function applyTips(root) {
@@ -476,7 +477,7 @@ function applyTips(root) {
 
 // A printer with the defaults of its type. Used by "Add printer" and when the type changes.
 function newPrinter(t, keep) {
-  const base = Object.assign({id: 0, name: "", auto: false, set_location: false}, keep, {type: t});
+  const base = Object.assign({id: 0, name: "", auto: false, set_location: false, set_slot: t !== "u1paxx"}, keep, {type: t});
   return t === "u1paxx" ? Object.assign(base, {url: "http://"}) :
     t === "u1stock" ? Object.assign(base, {url: "http://", assignments_file: "u1stock.assignments.json"}) :
     t === "klipper" ? Object.assign(base, {url: "http://", slots: 0, assignments_file: "klipper.assignments.json"}) :
@@ -552,7 +553,8 @@ function printerCard(p, idx) {
   }}, "Test");
   card.append(el("div", {class: "grid"}, fields), found,
     el("div", {class: "row"}, p.type === "klipper" ? null : check("Takes part in Auto", "auto", p.auto, "May receive the spool noted by Auto"),
-      check("Set the spool's location", "set_location", p.set_location, "On assign, Spoolman's location becomes the printer name")),
+      check("Set the spool's location", "set_location", p.set_location, "On assign, Spoolman's location becomes the printer name"),
+      check("Set the spool's slot", "set_slot", p.set_slot, "The tray that holds the spool, in the extra field slot")),
     el("div", {class: "row"}, test, el("span", {class: "test mut"}),
       el("button", {type: "button", class: "del", onclick: () => { draft = collect(); draft.printers.splice(idx, 1); renderSettings(); }}, "Remove")));
   return card;

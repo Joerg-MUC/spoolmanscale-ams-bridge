@@ -33,3 +33,11 @@ Tried with the scale, an X1C and a U1 PAXX:
 
 The slot view of the scale was tried with a dummy printer of up to 108 slots, see
 [Slots per printer on the scale](technical.md#slots-per-printer-on-the-scale).
+
+## Slot of the spools
+
+Tested with simulated printers only: the unit tests, and one run of the bridge as a process against two simulated
+U1 (stock and PAXX) and an empty Spoolman 0.27.1 in Docker (assign, move to another channel, unload, restart, the field
+created on the first write, other extra fields kept). **Not tested:** against a real printer, a U1 on stock firmware
+included, and the Bambu slot names against a printer.
+

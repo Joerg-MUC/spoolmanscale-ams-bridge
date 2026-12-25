@@ -27,10 +27,12 @@ class Printer:
     """One printer of the bridge: an id, a name, an adapter and the last status read."""
 
     def __init__(self, printer_id: int, name: str, adapter: Adapter, set_location: bool = False,
-                 auto: bool = False, kind: str = "", virtual: bool = False):
+                 auto: bool = False, kind: str = "", virtual: bool = False,
+                 set_slot: bool = False):
         self.id = printer_id
         self.full_name = name
         self.set_location = set_location       # on assign, put the printer's name into the spool's location
+        self.set_slot = set_slot               # keep the extra field `slot` on the spool's tray
         self.auto = auto                       # may receive the spool noted by the Auto printer
         self.kind = kind                       # the `type` of the config ("u1paxx", "bambu"), shown in the interface
         self.virtual = virtual                 # the Auto printer: no hardware behind it
@@ -84,7 +86,7 @@ class Bridge:
         self.restart = restart
         self.ui_password = ui_password         # empty: the web interface is off
         self.trace = trace or Trace()
-        self.location_watcher: Any = None      # keeps the locations of the spools, None without set_location
+        self.location_watcher: Any = None      # keeps location and slot of the spools, None without the switches
         self.filament_writer: Any = None       # writes the filament of a spool assigned to an empty tray, None without write_filament
         self.trace_poller: Any = None          # started by __main__ when it exists
         self.started = time.time()
@@ -120,6 +122,8 @@ class Bridge:
                 self.events.add("Could not set the location of spool %s" % spool_id)
             elif self.location_watcher is not None:
                 self.location_watcher.register(spool_id, p.full_name)
+        if p.set_slot and self.location_watcher is not None:
+            self.location_watcher.assigned(p, spool_id, ams_id, tray_id)
 
     def _held_elsewhere(self, target: Printer, spool_id: int) -> List[Tuple[Printer, int, int, Dict[str, Any]]]:
         """The trays of the other printers that hold this spool."""

@@ -196,7 +196,7 @@ class ValidateTest(unittest.TestCase):
             return config.apply_payload(cfg, payload)[0]
 
         # stock -> PAXX: what the stock type had is kept, the key stays
-        paxx = as_type(old, "u1paxx", url="http://u:7125", set_location=False)     # the switches belong to the type
+        paxx = as_type(old, "u1paxx", url="http://u:7125", set_location=False, set_slot=False)     # the switches belong to the type
         self.assertEqual(paxx["printers"][0]["type"], "u1paxx")
         self.assertEqual(paxx["printers"][0]["moonraker_key"], "SECRET")
         self.assertEqual(paxx["printers"][0]["saved"], {"u1stock": {"url": "http://u:7125", "assignments_file": "u1.json", "set_location": True}})
@@ -208,7 +208,7 @@ class ValidateTest(unittest.TestCase):
         self.assertTrue(shown["moonraker_key_set"])
         self.assertNotIn("SECRET", json.dumps(shown))
         # PAXX -> stock: the entry comes back as it was, the PAXX settings are kept in turn
-        stock = as_type(paxx, "u1stock", assignments_file="u1.json", set_location=True)
+        stock = as_type(paxx, "u1stock", assignments_file="u1.json", set_location=True, set_slot=True)
         self.assertTrue(stock["printers"][0]["set_location"])
         self.assertEqual(stock["printers"][0]["assignments_file"], "u1.json")
         self.assertEqual(stock["printers"][0]["saved"], {"u1paxx": {"url": "http://u:7125"}})

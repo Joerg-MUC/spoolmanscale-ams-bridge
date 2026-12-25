@@ -6,6 +6,7 @@ from typing import Any, Callable, Dict, Optional, Tuple
 
 from .adapters import build_adapter
 from .auto import AutoAdapter, AutoState, AutoWatcher
+from .config import wants_slot
 from .events import Events
 from .inventory import Inventory
 from .location import LocationWatcher
@@ -15,6 +16,7 @@ from .trace import Trace, TracePoller
 from .writer import FilamentWriter
 
 PATH_KEYS = ("access_code_file", "assignments_file")
+PLACES_FILE = "places.json"          # what the location watcher wrote, next to the config
 
 
 def resolve_paths(spec: Dict[str, Any], base_dir: str) -> Dict[str, Any]:
@@ -39,6 +41,7 @@ def build_bridge(cfg: Dict[str, Any], config_path: str = "", restart: Optional[C
         printers.append(Printer(int(spec["id"]), str(spec["name"]),
                                 build_adapter(spec, inventory.card_owners, inventory.spool),
                                 set_location=bool(spec.get("set_location", False)),
+                                set_slot=wants_slot(spec),
                                 auto=bool(spec.get("auto", False)) and kind != "klipper", kind=kind))
 
     auto_cfg = cfg.get("auto") or {}
@@ -63,10 +66,11 @@ def build_bridge(cfg: Dict[str, Any], config_path: str = "", restart: Optional[C
                     trace=trace)
     bridge.trace_poller = TracePoller(trace, [p for p in printers if not p.virtual])
     bridge.location_watcher = None
-    if any(p.set_location and not p.virtual for p in printers):
+    if any((p.set_location or p.set_slot) and not p.virtual for p in printers):
         default = cfg.get("default_location")
         bridge.location_watcher = LocationWatcher(printers, inventory, events,
-                                                  str(default) if default else None)
+                                                  str(default) if default else None,
+                                                  state_path=os.path.join(base_dir, PLACES_FILE) if config_path else "")
     bridge.filament_writer = None
     if any(getattr(p.adapter, "sets_printer_filament", False) for p in printers):
         bridge.filament_writer = FilamentWriter(printers, inventory, events)

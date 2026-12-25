@@ -19,7 +19,9 @@ MOONRAKER_TYPES = ("u1paxx", "u1stock", "klipper")
 # Names an older config may carry: `u1` was the U1 on the PAXX firmware before it was called `u1paxx`
 LEGACY_TYPES = {"u1": "u1paxx"}
 # Switches that belong to the type a printer has (a U1 on stock firmware sets the location, one on PAXX leaves it to SpoolLink)
-PER_TYPE_FLAGS = ("auto", "set_location")
+PER_TYPE_FLAGS = ("auto", "set_location", "set_slot")
+# Types whose printer keeps the slot itself (U1 on PAXX: SpoolLink), so the bridge leaves it alone by default
+SLOT_OFF_TYPES = ("u1paxx",)
 AMS_MODULES = ("", "ams", "n3f", "ams_lite")     # what a Bambu unit is called when the printer does not say
 MAX_SLOTS = 16
 SCALE_MAX_PRINTERS = 8                 # the scale's firmware lists at most eight printers
@@ -28,7 +30,7 @@ PBKDF2_ROUNDS = 60000
 DEFAULT_AUTO: Dict[str, Any] = {"enabled": False, "id": 0, "name": "Auto", "window_s": 120, "settle_s": 8}
 
 # keys a printer entry may carry, per type
-COMMON_KEYS = ("id", "name", "type", "set_location", "auto")
+COMMON_KEYS = ("id", "name", "type", "set_location", "set_slot", "auto")
 TYPE_KEYS = {"u1paxx": ("url", "moonraker_key"),
              "u1stock": ("url", "moonraker_key", "assignments_file"),
              "klipper": ("url", "moonraker_key", "slots", "assignments_file", "afc"),
@@ -94,6 +96,15 @@ def check_password(stored: str, given: str) -> bool:
     return hmac.compare_digest(stored.encode("utf-8"), given.encode("utf-8"))
 
 
+def wants_slot(spec: Dict[str, Any]) -> bool:
+    """Whether the bridge keeps the slot for this printer: what the entry says, else the default of its type."""
+    value = spec.get("set_slot")
+    if value is not None:
+        return bool(value)
+    kind = str(spec.get("type", ""))
+    return LEGACY_TYPES.get(kind, kind) not in SLOT_OFF_TYPES
+
+
 # -- what the interface may see -------------------------------------------------
 
 def public_view(cfg: Dict[str, Any], base_dir: str = ".") -> Dict[str, Any]:
@@ -106,6 +117,7 @@ def public_view(cfg: Dict[str, Any], base_dir: str = ".") -> Dict[str, Any]:
         kind = spec.get("type", "")
         out = {k: spec[k] for k in COMMON_KEYS + TYPE_KEYS.get(kind, ()) if k in spec and k != "moonraker_key"}
         out["set_location"] = bool(spec.get("set_location", False))
+        out["set_slot"] = wants_slot(spec)
         out["auto"] = bool(spec.get("auto", False))
         saved = _saved_settings(spec.get("saved"), kind)
         if saved:
@@ -230,6 +242,8 @@ def apply_payload(old: Dict[str, Any], payload: Dict[str, Any]) -> Tuple[Dict[st
                 value = _text(raw.get(key, ""), key)
             if value or key in ("url", "host", "serial", "access_code_file"):
                 spec[key] = value
+        if raw.get("set_slot") is not None and bool(raw["set_slot"]) != wants_slot({"type": kind}):
+            spec["set_slot"] = bool(raw["set_slot"])      # written only when it differs from the type's default
         # What the printer keeps for its other types: from the interface, else from the entry as it was.
         old_spec = old_by_id.get(pid) or {}
         saved = _saved_settings(raw["saved"] if "saved" in raw else old_spec.get("saved"), kind)
