@@ -437,7 +437,7 @@ function secret(label, key, isSet, hint) {
 const TIPS_G = {
   host: "The address the bridge listens on. 0.0.0.0 means every network interface of this computer.",
   port: "The port of the bridge. The scale and this page use it. Needs a restart to change.",
-  spoolman: "The Spoolman server the scale uses. Spool ids are Spoolman ids. The bridge reads it and, for printers that set the location, writes the location of a spool.",
+  spoolman: "The Spoolman server the scale uses. Spool ids are Spoolman ids. The bridge reads it and, writes the location and the slot of a spool for printers that have those switches on.",
   api_key: "An optional key. If set, the scale has to send it as X-API-Key to use the bridge. Empty means no check. Set it on the scale at the same time.",
   ui_password: "The password of this page (any user name). Leave empty to keep the current one.",
   clearkey: "Removes the key of the scale: the bridge then answers anyone.",
